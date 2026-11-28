@@ -753,6 +753,10 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
     catch (e) { jobBar.replaceChildren(h('p', { class: 'warn small' }, e.message)); return; }
     job = w.job;
     if (w.url && !player) player = urlVideo(videoBox, w.url);   // a file being tagged from this device keeps playing
+    // No copy to watch yet: the analysis makes it. Say so instead of spinning (tagging from the file still works).
+    else if (!w.url && !player) videoBox.replaceChildren(h('p', { class: 'muted small' }, job?.status === 'failed'
+      ? 'The analysis failed, so there\'s no copy to watch. Try again below, or open the file from this device to tag it.'
+      : 'The uploaded video plays here once the analysis is done (see the progress below). To tag now, open the file from this device.'));
     sound = w.sound ?? null;
     if (w.rallies?.length) found = { video: job?.file_name ?? null, rallies: w.rallies.map(r => ({ start: r.start, end: r.end })).sort((a, b) => a.start - b.start) };
     paintJob(); paintSource(); paintHighlights(); paintFound();

@@ -87,9 +87,11 @@ export default async (req) => {
         () => rest(`games?id=eq.${Number(body.game)}&select=*,sessions(published)`));
       if (!g || !canWatch(me) || (isPlayer && !g.sessions?.published)) return json({ error: 'That game day isn\'t published yet' }, 403);
       const rallies = await allRows(`rallies?game_id=eq.${g.id}&select=id,seq,video_t,serving,won_by,touches(seq,player_id,action,grade,video_t)&order=seq`).catch(() => []);
-      let video = null;
+      // pending: an uploaded video with no copy to watch yet ({ status, progress }), so the page says so.
+      let video = null, pending = null;
       if (g.video_kind === 'upload' && g.video_ref) {
-        const [job] = await rest(`video_jobs?id=eq.${enc(g.video_ref)}&select=status,viewing_key,result`).catch(() => []);
+        const [job] = await rest(`video_jobs?id=eq.${enc(g.video_ref)}&select=status,progress,viewing_key,result`).catch(() => []);
+        if (job && !(job.status === 'done' && job.viewing_key)) pending = { status: job.status, progress: job.progress ?? null };
         const bucket = r2();
         if (job?.status === 'done' && job.viewing_key && bucket) video = { url: bucket.getUrl(job.viewing_key, LINK_SECONDS), rallies: job.result?.rallies ?? [],
           sound: isPlayer ? null : job.result?.sound ?? null };
@@ -100,7 +102,7 @@ export default async (req) => {
       // Suggestions the super dismissed; null before suggestions.sql (then no suggestions are shown).
       const dismissed = me.role === 'super' ? await rest(`highlight_dismissed?game_id=eq.${g.id}&select=t,kind`).then(r => r.map(x => ({ t: Number(x.t), kind: x.kind })), () => null) : null;
       const fix = me.role === 'super' ? await fixOf(g).catch(() => null) : null;
-      return json({ rallies, video, highlights, dismissed, fix, tags_end: g.tags_end ?? null, rotation: g.rotation ?? null, middle: { set: !!g.middle_set, a: g.middle_a ?? null, b: g.middle_b ?? null }, joins: Array.isArray(g.joins) ? g.joins : [] });
+      return json({ rallies, video, pending, highlights, dismissed, fix, tags_end: g.tags_end ?? null, rotation: g.rotation ?? null, middle: { set: !!g.middle_set, a: g.middle_a ?? null, b: g.middle_b ?? null }, joins: Array.isArray(g.joins) ? g.joins : [] });
     }
   } catch (e) {
     return json({ error: e.message }, 400);
