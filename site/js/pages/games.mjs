@@ -233,6 +233,12 @@ function gameView(g, back) {
         highlightBox(g, videoControl(video), () => times, d.highlights, {
           suggestions: () => ({ sound: d.video.sound, moments: moments(rallies, d.video.rallies ?? []), dismissed: d.dismissed }),
           nameOf: id => name.get(id) }));
+    } else if (d.pending) {
+      // Uploaded, but the copy to watch is made by the analysis: nothing to play until it's done.
+      const { status, progress } = d.pending;
+      fill(videoCard, h('p', { class: status === 'failed' ? 'warn' : 'muted' }, status === 'failed'
+        ? 'The video was uploaded, but its analysis failed. The super can try again from the tag screen.'
+        : `The video is being analysed${status === 'processing' && progress != null ? ` (${Math.round(progress * 100)}%)` : ''}. It plays here once that's done; come back in a little while.`));
     } else fill(videoCard, h('p', { class: 'muted' }, 'No video of this game.'));
     const seek = t => { if (!video || t == null) return; playAt(video, t - 2); video.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
 
