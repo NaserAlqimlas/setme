@@ -1139,3 +1139,9 @@ alter table public.players add column if not exists plus_one boolean not null de
 alter table public.players add column if not exists brought_by bigint references public.players on delete set null;
 alter table public.players drop constraint if exists players_brought_by_self;
 alter table public.players add constraint players_brought_by_self check (brought_by is null or brought_by <> id);
+
+-- Organizers can add new players, but only as plus ones (Add plus ones on Players). Adding core members and
+-- deleting players stay with the super. Needs plus_ones.sql first. Safe to run more than once.
+drop policy if exists players_insert on public.players;
+create policy players_insert on public.players for insert to authenticated
+  with check (public.my_role() = 'super' or (public.my_role() = 'organizer' and plus_one is true));

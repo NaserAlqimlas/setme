@@ -194,7 +194,8 @@ export async function playersPage() {
   // changes until Save. Brought by, when picked, goes on everyone in the list.
   const plusBox = h('textarea', { rows: 4, placeholder: 'Paste or type the plus ones, one per line…', 'aria-label': 'Plus ones to add' });
   const plusResult = h('div');
-  const canAdd = me.role === 'super';
+  // New plus ones: the super, and organizers once organizer_plus_ones.sql has run (until then saving says so).
+  const canAdd = me.role === 'super' || me.role === 'organizer';
   const choice = new Map();   // unrecognized line -> 'new' | 'skip' | player id
   let plusHost = null;
   const checkPlus = () => {
@@ -231,11 +232,16 @@ export async function playersPage() {
       const ids = found.map(m => m.player.id).filter(id => id !== plusHost);
       const host = plusHost != null ? { brought_by: plusHost } : {};
       try {
-        if (ids.length) await q(sb.from('players').update({ plus_one: true, ...host }).in('id', ids));
+        // New players first: if adding them isn't allowed yet, nobody else has been changed either.
         if (fresh.length) await q(sb.from('players').insert(fresh.map(name => ({ name, tier: 'beginner', plus_one: true, ...host }))));
+        if (ids.length) await q(sb.from('players').update({ plus_one: true, ...host }).in('id', ids));
         toast(`${total} plus one${total === 1 ? '' : 's'} saved${fresh.length ? `, ${fresh.length} new` : ''}`);
         memberView = 'plus'; render();
-      } catch (e) { toast(`Not saved: ${e.message}`); }
+      } catch (e) {
+        toast(/row-level security/i.test(e.message) && me.role !== 'super'
+          ? 'Not saved: organizers can add plus ones once the super runs supabase/organizer_plus_ones.sql. Nothing was changed.'
+          : `Not saved: ${e.message}`);
+      }
     };
     // A line matched to a differently written name says so ("Sara A → Sara"): a new person can share a first name.
     const chips = (list, cls = '') => h('div', { class: 'chips' }, list.map(m => h('span', { class: `chip plain ${cls}`, title: m.line },
