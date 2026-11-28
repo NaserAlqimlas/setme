@@ -199,19 +199,28 @@ export async function playersPage() {
   let plusHost = null;
   const checkPlus = () => {
     const { matched, waitlist, unmatched, guests } = matchPasted(plusBox.value, players, aliases, { allNames: true });
-    const seen = new Set(), found = [...matched, ...waitlist].filter(m => !seen.has(m.player.id) && seen.add(m.player.id));
+    // Written exactly like a player's name: that player. Close to one ("Nasser B" -> Nasser): asked, since a new
+    // person can share a first name. It's a new plus one (or left out, for organizers) unless you pick "It's Nasser",
+    // so a core member is never marked a plus one by a near miss.
+    const exact = m => compact(m.line) === compact(m.player.name);
+    const all = [...matched, ...waitlist], close = all.filter(m => !exact(m));
+    const guess = new Map(close.map(m => [m.line, m.player.id]));
+    const seen = new Set(), found = all.filter(exact).filter(m => !seen.has(m.player.id) && seen.add(m.player.id));
     const pickOf = line => choice.get(line) ?? (canAdd ? 'new' : 'skip');
-    // Unrecognized names matched to someone after all count as found.
-    for (const line of unmatched) { const v = pickOf(line); if (typeof v === 'number' && !seen.has(v)) { seen.add(v); found.push({ line, player: byId.get(v) }); } }
-    if (!found.length && !unmatched.length) return plusResult.replaceChildren();
-    const flipping = found.filter(m => !m.player.plus_one), already = found.filter(m => m.player.plus_one);
-    const fresh = unmatched.filter(l => pickOf(l) === 'new');
+    // Close or unrecognized names matched to someone count as found.
+    const asked = [...close.map(m => m.line), ...unmatched];
+    for (const line of asked) { const v = pickOf(line); if (typeof v === 'number' && !seen.has(v)) { seen.add(v); found.push({ line, player: byId.get(v) }); } }
+    if (!found.length && !asked.length) return plusResult.replaceChildren();
+    const flipping = found.filter(m => !m.player.plus_one && !guess.has(m.line)), already = found.filter(m => m.player.plus_one && !guess.has(m.line));
+    const fresh = asked.filter(l => pickOf(l) === 'new');
     const rowFor = line => {
-      const active = players.filter(p => p.active), near = closestPlayers(line, active, 3), v = pickOf(line);
+      const active = players.filter(p => p.active), g = byId.get(guess.get(line)), v = pickOf(line);
+      const near = [...new Set([g, ...closestPlayers(line, active, 3)].filter(Boolean))].slice(0, 3);
       const sel = h('select', { 'aria-label': `What to do with ${line}` },
+        g && h('option', { value: g.id, selected: v === g.id }, `It's ${g.name}${g.plus_one ? '' : ' (marks them a plus one)'}`),
         canAdd && h('option', { value: 'new', selected: v === 'new' }, 'Add as a new plus one'),
         h('option', { value: 'skip', selected: v === 'skip' }, 'Leave out'),
-        h('optgroup', { label: 'It\'s actually' }, near.map(p => h('option', { value: p.id, selected: v === p.id }, p.name))),
+        h('optgroup', { label: 'It\'s actually' }, near.filter(p => p !== g).map(p => h('option', { value: p.id, selected: v === p.id }, p.name))),
         h('optgroup', { label: 'Everyone' }, active.filter(p => !near.includes(p)).map(p => h('option', { value: p.id, selected: v === p.id }, p.name))));
       sel.onchange = () => { choice.set(line, sel.value === 'new' || sel.value === 'skip' ? sel.value : Number(sel.value)); checkPlus(); };
       return h('div', { class: 'unknown-row' }, h('span', { class: `chip plain${v === 'skip' ? ' off' : ''}` }, line),
@@ -236,6 +245,9 @@ export async function playersPage() {
       flipping.length > 0 && chips(flipping),
       already.length > 0 && h('p', { class: 'small muted', style: 'margin:12px 0 6px' }, h('b', {}, `${already.length} already plus one${already.length === 1 ? '' : 's'}`)),
       already.length > 0 && chips(already, 'off'),
+      close.length > 0 && h('p', { class: 'small', style: 'margin:12px 0 6px' }, h('b', {}, `${close.length} close to a player`),
+        h('span', { class: 'muted' }, canAdd ? ' · added as new players unless you pick who they are' : ' · left out unless you pick who they are')),
+      close.length > 0 && h('div', { class: 'unknown-list' }, close.map(m => rowFor(m.line))),
       unmatched.length > 0 && h('p', { class: 'small', style: 'margin:12px 0 6px' }, h('b', {}, `${unmatched.length} not players yet`),
         h('span', { class: 'muted' }, canAdd ? ' · added as new players unless you pick otherwise' : ' · only the super can add new players; match them to someone or leave them out')),
       unmatched.length > 0 && h('div', { class: 'unknown-list' }, unmatched.map(rowFor)),
