@@ -347,6 +347,7 @@ export async function teamsPage() {
     edited: i => undos[i]?.length > 0,
     notice: i => changes[i] && changeLine(changes[i], built.options[i], () => undo(i)),
     onSave: i => saveLineup(ids(i), { raters: builtWith.raters, allGame: builtWith.allGame, noSet: builtWith.noSet, source: checked[i] ? 'edited' : 'built' }),
+    onRebuild: () => btn.click(),
     onDraft: i => saveDraft(ids(i), builtWith, `Option ${i + 1}${checked[i] ? ' (swapped)' : ''}`).then(ok => ok && document.dispatchEvent(new Event('drafts'))),
     onView: id => { view = id; checked.forEach((c, i) => c && recheck(i)); },
     locked: i => checked[i] && (locks[i] ??= new Set()),
@@ -371,6 +372,7 @@ export async function teamsPage() {
       // Open the most even option first.
       const gap = o => { const t = o.teams.map(x => x.weighted); return Math.max(...t) - Math.min(...t); };
       open = built.options.reduce((best, o, i) => gap(o) < gap(built.options[best]) ? i : best, 0);
+      setup.classList.remove('open'); paintSetupLine();
       draw(); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     catch (e) {
@@ -425,10 +427,24 @@ export async function teamsPage() {
   const nobody = !playing.length && h('div', { class: 'card empty-list' },
     h('p', { style: 'margin:0' }, h('b', {}, 'Nobody is on the playing list yet.'), ' Paste the WhatsApp list or tick who\'s playing on Players, then come back to build.'),
     h('a', { class: 'button', href: '#players' }, 'Go to Players'));
-  return h('div', {},
-    pageHead('Teams', 'Build balanced teams from the playing list.'),
-    nobody,
-    h('div', { class: 'card build' },
+  // Phones: once teams are on screen, the setup folds into one line above them (tap to open it again).
+  const setupLine = h('button', { type: 'button', class: 'card setup-line', 'aria-expanded': 'false', onclick: () => {
+    setup.classList.toggle('open'); paintSetupLine();
+  } });
+  const paintSetupLine = () => {
+    const open = setup.classList.contains('open');
+    setupLine.setAttribute('aria-expanded', String(open));
+    setupLine.replaceChildren(h('span', { class: 'grow' },
+      h('b', {}, [gameDate ? dayTitle(gameDate) : 'No date yet', `${playing.length} playing`, `${numTeams} teams`].join(' · ')),
+      h('span', { class: 'muted small' }, options.state.textContent)),
+      h('span', { class: 'setup-toggle' }, open ? 'Hide setup ▴' : 'Setup ▾'));
+  };
+  const setup = h('div', { class: 'teams-setup' });
+  const page = h('div', { class: 'teams-page' });
+  const markShown = () => { page.classList.toggle('has-teams', !!out.dataset.shows && out.children.length > 0); paintSetupLine(); };
+  new MutationObserver(markShown).observe(out, { childList: true });
+  document.addEventListener('gamedate', function onDate() { if (!page.isConnected && page.dataset.drawn) return document.removeEventListener('gamedate', onDate); page.dataset.drawn = '1'; paintSetupLine(); });
+  setup.append(...[h('div', { class: 'card build' },
       h('div', { class: 'build-head' },
         h('div', {}, dayWords,
           h('p', { class: 'muted small', style: 'margin:2px 0 0' }, h('b', { class: 'count' }, String(playing.length)), ' playing · ', h('a', { href: '#players' }, 'Change list'))),
@@ -442,10 +458,10 @@ export async function teamsPage() {
     settersCard(playing),
     options,
     newPlayers,
-    ownTeams,
-    restoredLine,
-    out,
-    drafts);
+    ownTeams].filter(Boolean));
+  markShown();
+  page.append(...[pageHead('Teams', 'Build balanced teams from the playing list.'), nobody, setupLine, setup, restoredLine, out, drafts].filter(Boolean));
+  return page;
 }
 
 // Teams you made yourself: paste them or upload a text/CSV file, then see the same numbers and sharing as a built option.
@@ -734,8 +750,10 @@ export function setterBadge(p, onSetter) {
   // Short so it fits beside a long name and the lock; the colour (filled = main, outline = backup) still says which.
   const text = p.allGame ? 'Sets all game' : p.setting === 'M' ? 'Setter' : 'Backup';
   const cls = `badge ${p.setting === 'M' ? 'set' : 'backup'}`;
-  if (!onSetter || p.id == null) return h('span', { class: cls }, text);
-  return h('button', { type: 'button', class: `${cls} badge-btn`, 'aria-pressed': String(!!p.allGame),
+  // data-short: the letter the slim team cards on a phone show instead (S, S+ for all game, B).
+  const short = p.allGame ? 'S+' : p.setting === 'M' ? 'S' : 'B';
+  if (!onSetter || p.id == null) return h('span', { class: cls, 'data-short': short }, text);
+  return h('button', { type: 'button', class: `${cls} badge-btn`, 'data-short': short, 'aria-pressed': String(!!p.allGame),
     title: `${p.setting === 'M' ? 'Main setter' : 'Backup setter'}: ${p.allGame ? 'sets all game (tap: rotates)' : 'rotates (tap: sets all game)'}`, onclick: () => onSetter(p.id) }, text);
 }
 
@@ -776,7 +794,11 @@ async function okToSave(opt, off = new Set()) {
 // onSave(i): saves option i as the game day's teams for the Scores page.
 // onDraft(i): keeps option i as a draft to compare or come back to; onUpdateDraft(i) saves it over the draft it came from.
 // pool: active players ({ id, name, playing }) to replace someone with (tap them, then Replace with); goes through onSwap.
-function showTeams(res, { title, locked, onLock, view: viewId = null, onView, onSetter, onSwap, onSave, onDraft, onUpdateDraft, pool, extra, open = 0, onOpen, edited, notice } = {}) {
+// Phones get slim team cards, a swap panel and a bar of actions at the bottom (style.css, max-width 640px).
+const isPhone = () => matchMedia('(max-width: 640px)').matches;
+// onRebuild: builds new options (the phone's bottom bar shows Build again).
+function showTeams(res, { title, locked, onLock, view: viewId = null, onView, onSetter, onSwap, onSave, onDraft, onUpdateDraft, pool, extra, open = 0, onOpen, edited, notice, onRebuild } = {}) {
+  document.documentElement.classList.remove('sheet-open');   // a swap panel left from the teams drawn before
   const detail = me.role === 'super' || me.role === 'organizer';
   const parts = res.warnings.map(w => h('p', { class: 'warn' }, w));
   const sections = [];
@@ -846,7 +868,7 @@ function showTeams(res, { title, locked, onLock, view: viewId = null, onView, on
       if (!picked || picked[1] === id) { picked = picked ? null : [k, id]; paint(); return refocus(id); }
       if (picked[0] === k) { picked = [k, id]; paint(); return refocus(id); }
       const [a, b] = [picked[1], id];
-      picked = null;
+      picked = null; paintSheet();
       busy();
       focusAfterDraw(FOCUS_CHANGE);
       onSwap(i, opt.teams.map(t => t.players.map(p => p.id === a ? b : p.id === b ? a : p.id)));
@@ -878,7 +900,7 @@ function showTeams(res, { title, locked, onLock, view: viewId = null, onView, on
       sel.onchange = () => {
         const to = Number(sel.value), from = picked[1];
         if (!to) return;
-        picked = null;
+        picked = null; paintSheet();
         busy();
         focusAfterDraw(FOCUS_CHANGE);
         onSwap(i, opt.teams.map(t => t.players.map(p => p.id === from ? to : p.id)));
@@ -903,6 +925,52 @@ function showTeams(res, { title, locked, onLock, view: viewId = null, onView, on
             x.adds.length > 0 && h('div', { class: 'small warn-text' }, `But: ${x.adds.join('; ')}`)),
           h('button', { type: 'button', class: x.better ? 'sm' : 'ghost sm', onclick: () => pick(x.team - 1, x.id) }, x.better ? 'Swap' : 'Swap anyway')))));
     };
+    // Phones: everything for the tapped player in a panel from the bottom of the screen, so swapping with someone on
+    // another team needs no scrolling. Best swaps first, then everyone else by team; keep on this team, captain,
+    // setter role and replace sit there too. Wider screens keep the hints under the team.
+    const sheetSlot = h('div', { class: 'swap-sheet-slot' });
+    function paintSheet() {
+      if (!picked || !isPhone()) { if (sheetSlot.firstChild) document.documentElement.classList.remove('sheet-open'); return sheetSlot.replaceChildren(); }
+      const [k, id] = picked, team = opt.teams[k], p = team.players.find(x => x.id === id);
+      if (!p) { picked = null; return paintSheet(); }
+      const close = () => { picked = null; paint(); refocus(id); };
+      const isCap = captainsFor([team.players])[0] === id, isLocked = !!lk?.has(id);
+      const role = p.setting === 'M' ? (p.allGame ? 'Sets all game' : 'Setter') : p.setting === 'B' ? 'Backup setter' : null;
+      const act = (icon, label, on, onclick, tip) => h('button', { type: 'button', class: `sheet-act${on ? ' on' : ''}`, 'aria-pressed': on == null ? null : String(on), title: tip, onclick }, icon, h('span', {}, label));
+      const actions = [
+        onLock && lk && act(lockIcon(isLocked), isLocked ? 'Kept on this team' : 'Keep on this team', isLocked,
+          () => { picked = null; paintSheet(); onLock(id, i); }, isLocked ? 'Tap to let them move again' : 'Swaps and suggestions leave them on this team'),
+        act(h('span', { class: 'badge captain' }, 'C'), isCap ? 'Captain' : 'Make captain', isCap,
+          () => setTeamCaptain(team.players, isCap ? null : id), isCap ? 'Tap to clear' : `Name the team after ${firstName(p.name)}`),
+        onSetter && role && act(h('span', { class: `badge ${p.setting === 'M' ? 'set' : 'backup'}` }, p.allGame ? 'S+' : p.setting === 'M' ? 'S' : 'B'), p.allGame ? 'Sets all game' : 'Rotates', null,
+          () => { picked = null; paintSheet(); onSetter(id); }, 'Tap to switch between setting all game and rotating'),
+      ].filter(Boolean);
+      const others = opt.teams.map((t, j) => ({ t, j })).filter(x => x.j !== k);
+      const sheet = h('div', { class: 'swap-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': `sheet-${i}`,
+        onkeydown: e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } } },
+        h('div', { class: 'sheet-grab', 'aria-hidden': 'true' }),
+        h('div', { class: 'sheet-head' }, avatar(p.name, 40),
+          h('div', { class: 'grow' }, h('h3', { id: `sheet-${i}`, tabindex: -1 }, p.name),
+            h('p', { class: 'muted small' }, h('b', { class: 'sheet-team', style: `--tc: ${TEAM_COLORS[k % TEAM_COLORS.length]}` }, tn[k]),
+              [role, isCap && 'Captain', isLocked && 'Kept on this team', off.has(id) && 'Not playing'].filter(Boolean).map(x => ` · ${x}`).join(''))),
+          h('button', { type: 'button', class: 'ghost sheet-close', 'aria-label': 'Close', onclick: close }, '✕')),
+        actions.length > 0 && h('div', { class: 'sheet-acts' }, actions),
+        replaceRow(),
+        hints && h('div', { class: 'sheet-best' }, h('h4', {}, `Best swaps for ${firstName(p.name)}`),
+          !hints.length ? h('p', { class: 'muted small' }, `${firstName(p.name)} is kept on this team or paired by a combo, so there's no swap to suggest.`)
+          : h('ol', {}, hints.map(x => h('li', {},
+            h('div', { class: 'grow' }, h('b', {}, x.name), ' ', h('span', { class: 'sheet-team small', style: `--tc: ${TEAM_COLORS[(x.team - 1) % TEAM_COLORS.length]}` }, tn[x.team - 1]),
+              h('div', { class: 'muted small' }, [detail && `Gap ${num2(x.gap[0])} → ${num2(x.gap[1])}`, x.fixes.length > 0 && `fixes: ${x.fixes.join('; ')}`,
+                !x.better && 'not better', !detail && x.better && !x.fixes.length && 'more even'].filter(Boolean).join(' · ')),
+              x.adds.length > 0 && h('div', { class: 'small warn-text' }, `But: ${x.adds.join('; ')}`)),
+            h('button', { type: 'button', class: x.better ? 'sm' : 'ghost sm', onclick: () => pick(x.team - 1, x.id) }, x.better ? 'Swap' : 'Swap anyway'))))),
+        h('div', { class: 'sheet-any' }, h('h4', {}, hints ? 'Or swap with anyone' : `Swap ${firstName(p.name)} with`),
+          others.map(({ t, j }) => [h('p', { class: 'sheet-group', style: `--tc: ${TEAM_COLORS[j % TEAM_COLORS.length]}` }, tn[j]),
+            h('div', { class: 'sheet-chips' }, t.players.map(x => h('button', { type: 'button', class: 'chip-btn', onclick: () => pick(j, x.id) }, x.name)))])));
+      document.documentElement.classList.add('sheet-open');
+      sheetSlot.replaceChildren(h('div', { class: 'sheet-backdrop', 'aria-hidden': 'true', onclick: close }), sheet);
+      queueMicrotask(() => sheet.querySelector('h3')?.focus({ preventScroll: true }));
+    }
     const swapHint = h('p', { class: 'small swap-hint', role: 'status' });
     // Captain of each team (named after them); the pick follows the player through swaps.
     const captainSel = (k, players) => {
@@ -933,15 +1001,16 @@ function showTeams(res, { title, locked, onLock, view: viewId = null, onView, on
         h('ul', {}, t.players.map((p, j) => h('li', { class: hints?.some(x => x.id === p.id) ? 'suggested' : null }, ...name(k, p),
           captainIds.has(p.id) && h('span', { class: 'badge captain', title: 'Captain' }, 'C'),
           hints && rank(p.id),
-          off.has(p.id) && h('span', { class: 'badge off-list', title: `${p.name} isn't on the playing list. Tap them to replace them.` }, 'Not playing'),
+          off.has(p.id) && h('span', { class: 'badge off-list', 'data-short': 'Off', title: `${p.name} isn't on the playing list. Tap them to replace them.` }, 'Not playing'),
           setterBadge(p, onSetter),
           detail && view.shares?.[k]?.[j] != null && h('span', { class: 'share', title: `${p.name} adds ${num2(view.shares[k][j])} to ${tn[k]}'s total${view.id ? ` (${view.name.split(/[\s.@]/)[0]}'s ratings)` : ''}` },
             h('span', { class: 'visually-hidden' }, 'adds '), num2(view.shares[k][j])),
           onLock && lk && p.id != null && h('button', { type: 'button', class: 'lock', 'data-lock': p.id, 'aria-pressed': String(lk.has(p.id)),
             title: lk.has(p.id) ? `${p.name} stays on this team (tap to unlock)` : `Keep ${p.name} on this team`,
             'aria-label': lk.has(p.id) ? `Unlock ${p.name}` : `Lock ${p.name} on this team`, onclick: () => { focusAfterDraw(`[data-lock="${p.id}"]`); onLock(p.id, i); } }, lockIcon(lk.has(p.id)))))),
-        picked?.[0] === k && hintBox(k),
+        picked?.[0] === k && !isPhone() && hintBox(k),
         detail && h('div', { class: `stats${withSet ? ' six' : ''}` }, [...SKILLS, ...(withSet ? ['setting'] : [])].map(s => h('div', { title: s === 'setting' ? 'Setting' : LABEL[s] }, h('small', { 'aria-hidden': 'true' }, s === 'setting' ? 'Set' : SHORT[s]), h('span', { class: 'visually-hidden' }, `${s === 'setting' ? 'Setting' : LABEL[s]} `), h('b', {}, fmt(view.sums[k][s] ?? 0))))))));
+      paintSheet();
       guessNote.hidden = !view.guessed?.some(Boolean);
       guessNote.textContent = `* Some players on that team aren't rated by ${view.name.split(/[\s.@]/)[0]}, so their level until rated (set on Players) was used.`;
     };
@@ -966,6 +1035,7 @@ function showTeams(res, { title, locked, onLock, view: viewId = null, onView, on
         detail ? gapLine : res.variety > 0 && repeatLine(opt.repeats, res.variety)),
       ),
       h('div', { class: 'option-actions' },
+        onRebuild && h('button', { type: 'button', class: 'ghost rebuild', onclick: onRebuild }, 'Build again'),
         onSave && saveButton(async () => { if (await okToSave(opt, off)) return onSave(i); }),
         shareButton(opt.teams, i),
         moreMenu([
@@ -978,7 +1048,7 @@ function showTeams(res, { title, locked, onLock, view: viewId = null, onView, on
         chips && h('div', { class: 'field raters view' }, h('span', {}, 'Show numbers from'), chips)),
       canSwap && swapHint,
       typeof notice === 'function' ? notice(i) : notice,
-      grid, detail && h('div', { class: 'row option-foot' }, guessNote, h('span', { class: 'grow' }), skillsBtn),
+      grid, sheetSlot, detail && h('div', { class: 'row option-foot' }, guessNote, h('span', { class: 'grow' }), skillsBtn),
       typeof extra === 'function' ? extra(i) : i === 0 && extra);
     sections.push(section);
     parts.push(section);

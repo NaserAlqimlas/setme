@@ -3,7 +3,7 @@
 // every game on published game days (netlify/functions/game-view.mjs). The super also uploads videos
 // here (Upload several) and can go from a game to tagging it.
 import { ask, callFn, fill, h, me, pageHead, q, render, sb, bigVideoButton, isBigVideo, spinner, TEAM_COLORS, toast, withSpinner } from '../ui.mjs';
-import { jumpTo, playAt, rallyAt } from '../rallytimes.mjs';
+import { frameKey, jumpTo, playAt, rallyAt, stepFrame, watchFps } from '../rallytimes.mjs';
 import { ACTIONS, bestPlayers, FRONT_ROW, fromRows, gameDetail, gradeLabel, POSITIONS, positions, recap, rotations, serveCycle, tally, teamSummary } from '../stats.mjs';
 import { matchFiles, numbered, problems } from '../bulkmatch.mjs';
 import { trayDrop, trayPut, uploadVideo } from '../upload.mjs';
@@ -221,15 +221,18 @@ function gameView(g, back) {
       video.addEventListener('timeupdate', () => { const at = rallyAt(times, video.currentTime); where.textContent = times.length ? (at >= 0 ? `Rally ${at + 1} of ${times.length}` : `${times.length} rallies`) : ''; });
       const keys = e => {
         if (!video.isConnected) return document.removeEventListener('keydown', keys);
-        if (e.key.toLowerCase() === 'n' && times.length && !e.metaKey && !e.ctrlKey && !e.target.closest('input, select, textarea')) { e.preventDefault(); go(e.shiftKey ? -1 : 1); }
+        if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, select, textarea')) return;
+        if (frameKey(e)) { e.preventDefault(); stepFrame(video, frameKey(e)); }
+        else if (e.key.toLowerCase() === 'n' && times.length) { e.preventDefault(); go(e.shiftKey ? -1 : 1); }
       };
       document.addEventListener('keydown', keys);
+      watchFps(video);
       const full = () => (video.requestFullscreen?.() ?? video.webkitRequestFullscreen?.() ?? video.webkitEnterFullscreen?.())?.catch?.(() => {});
       fill(videoCard, h('div', { class: 'video-frame' }, withSpinner(video), bigVideoButton(view)), h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px;margin-top:10px' },
         times.length && h('button', { class: 'ghost sm', onclick: () => go(-1) }, '◀ Previous rally'), times.length && h('button', { class: 'ghost sm', onclick: () => go(1) }, 'Next rally ▶'), times.length && where,
         h('span', { class: 'grow' }),
         h('button', { class: 'ghost sm', onclick: full }, '⛶ Full screen')),
-        times.length && h('p', { class: 'muted small', style: 'margin:6px 0 0' }, 'Keys: N next rally · Shift N back'),
+        h('p', { class: 'muted small', style: 'margin:6px 0 0' }, times.length ? 'Keys: N next rally · Shift N back · < > one frame' : 'Keys: < > one frame'),
         highlightBox(g, videoControl(video), () => times, d.highlights, {
           suggestions: () => ({ sound: d.video.sound, moments: moments(rallies, d.video.rallies ?? []), dismissed: d.dismissed }),
           nameOf: id => name.get(id) }));

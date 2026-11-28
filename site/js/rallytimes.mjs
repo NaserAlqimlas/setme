@@ -35,3 +35,30 @@ export function playAt(video, t, play = true) {
   else video.addEventListener('loadedmetadata', jump, { once: true });
   if (play) video.play()?.catch(() => {});
 }
+
+// Frame by frame (the < and > keys): pause, then move one frame. The frame rate is measured while the video plays
+// (requestVideoFrameCallback); until then, or where the browser can't, 30 frames a second is assumed.
+const fpsOf = new WeakMap();
+export function watchFps(video) {
+  if (!video.requestVideoFrameCallback) return;
+  let last = null;
+  const seen = [];
+  const cb = (_, m) => {
+    if (last && m.presentedFrames - last.presentedFrames === 1 && !video.paused) {
+      const d = m.mediaTime - last.mediaTime;
+      if (d > 0.004 && d < 0.1) seen.push(d);
+    }
+    last = m;
+    if (seen.length >= 10) { seen.sort((a, b) => a - b); fpsOf.set(video, Math.round(1 / seen[5])); return; }
+    if (video.isConnected || !last) video.requestVideoFrameCallback(cb);
+  };
+  video.requestVideoFrameCallback(cb);
+}
+export const frameStep = (t, dir, fps = 30) => Math.max(0, (Math.floor(t * fps + 1e-3) + dir + 0.5) / fps);
+export function stepFrame(video, dir) {
+  video.pause();
+  const to = frameStep(video.currentTime, dir, fpsOf.get(video) ?? 30);
+  video.currentTime = Number.isFinite(video.duration) ? Math.min(to, video.duration) : to;
+}
+// < (or ,) back a frame, > (or .) forward: -1, 1, or 0 for any other key.
+export const frameKey = e => (e.key === '<' || e.key === ',') ? -1 : (e.key === '>' || e.key === '.') ? 1 : 0;

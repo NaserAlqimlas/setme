@@ -1,5 +1,5 @@
 import { ask, avatar, callFn, choose, fill, firstName, fmt, h, LABEL, me, missing, pageHead, profileLink, q, render, sb, seg, bigVideoButton, isBigVideo, spinner, stacked, TEAM_COLORS, toast, today, toggle, withSpinner } from '../ui.mjs';
-import { jumpTo, parseRallyTimes, playAt, rallyAt } from '../rallytimes.mjs';
+import { frameKey, frameStep, jumpTo, parseRallyTimes, playAt, rallyAt, stepFrame, watchFps } from '../rallytimes.mjs';
 import { highlightBox } from '../highlights.mjs';
 import { moments } from '../suggest.mjs';
 import { activeUpload, savedUpload, sentShare, uploadVideo } from '../upload.mjs';
@@ -403,7 +403,7 @@ const loadYouTube = () => ytReady ??= new Promise((res, rej) => {
 });
 // One interface for a local file, an uploaded video or a YouTube embed. Each is put in `box` before use.
 // rate / play / pause / paused are for Replay (slow motion) and skipping the time between rallies.
-const controls = v => ({ rate: r => { v.playbackRate = r; }, play: () => v.play()?.catch(() => {}), pause: () => v.pause(), paused: () => v.paused });
+const controls = v => (watchFps(v), { step: dir => stepFrame(v, dir), rate: r => { v.playbackRate = r; }, play: () => v.play()?.catch(() => {}), pause: () => v.pause(), paused: () => v.paused });
 function urlVideo(box, url) {
   const v = h('video', { controls: true, playsinline: true, preload: 'metadata', src: url });
   box.replaceChildren(withSpinner(v));
@@ -426,6 +426,7 @@ async function youtubeVideo(box, id) {
     const pl = new YT.Player(host, { videoId: id, playerVars: { playsinline: 1, rel: 0 }, events: { onReady: () => res(pl), onError: () => rej(new Error('YouTube could not play that video')) } });
   });
   return { now: () => p.getCurrentTime(), seek: t => p.seekTo(Math.max(0, t), true), toggle: () => p.getPlayerState() === 1 ? p.pauseVideo() : p.playVideo(), dispose: () => p.destroy(),
+    step: dir => { p.pauseVideo(); p.seekTo(frameStep(p.getCurrentTime(), dir), true); },
     rate: r => p.setPlaybackRate(r), play: () => p.playVideo(), pause: () => p.pauseVideo(), paused: () => p.getPlayerState() !== 1 };
 }
 
@@ -666,8 +667,8 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
   const paintFound = () => {
     const n = found ? (ro ? ' · N next rally' : ' · N next rally (Shift N back)') : '';
     const hk = hlBox && me.role === 'super' ? ' · H highlight (Shift H blooper)' : '';
-    keyHint.textContent = ro ? `Keys: space play/pause · ← → skip 2 s · R replay slowly${n}${hk} · tap a rally or touch to watch it`
-      : `Keys: space play/pause · ← → skip 2 s · R replay slowly${n}${hk} · 1–6 player in that spot (Shift: other team) · 0–3 grade · S P T A B D action · U undo · Esc clear · tap a touch to fix it`;
+    keyHint.textContent = ro ? `Keys: space play/pause · ← → skip 2 s · < > one frame · R replay slowly${n}${hk} · tap a rally or touch to watch it`
+      : `Keys: space play/pause · ← → skip 2 s · < > one frame · R replay slowly${n}${hk} · 1–6 player in that spot (Shift: other team) · 0–3 grade · S P T A B D action · U undo · Esc clear · tap a touch to fix it`;
     if (!found) return foundBar.replaceChildren();
     const at = player ? rallyAt(found.rallies, player.now()) : -1;
     foundBar.replaceChildren(
@@ -1064,7 +1065,7 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
   if (video?.kind === 'youtube') loadYt();
   if (activeUpload(g.id)) follow(activeUpload(g.id)); else loadUpload();
 
-  // Keys: space play/pause, ←/→ 2 s (shift 5 s), R replay slowly, 1–6 player in that spot (shift: other team),
+  // Keys: space play/pause, ←/→ 2 s (shift 5 s), < > one frame, R replay slowly, 1–6 player in that spot (shift: other team),
   // 0–3 grade, s/p/t/a/b/d action, Esc clear, u undo.
   const keys = e => {
     if (!wrap.isConnected) return document.removeEventListener('keydown', keys);
@@ -1072,6 +1073,7 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
     const k = e.key.toLowerCase();
     if (k === ' ') { e.preventDefault(); player?.toggle(); }
     else if (k === 'arrowleft' || k === 'arrowright') { e.preventDefault(); player?.seek(player.now() + (k === 'arrowright' ? 1 : -1) * (e.shiftKey ? 5 : 2)); }
+    else if (frameKey(e)) { e.preventDefault(); player?.step(frameKey(e)); }
     else if (k === 'n' && found) { e.preventDefault(); go(e.shiftKey ? -1 : 1); }
     else if (k === 'h' && hlBox?.hotkey) { e.preventDefault(); hlBox.hotkey(e.shiftKey ? 'blooper' : 'highlight'); }
     else if (k === 'r') { e.preventDefault(); replay(); }
