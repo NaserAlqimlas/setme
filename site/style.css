@@ -697,6 +697,9 @@ h2, h3, h4 { text-wrap: balance; }
   .option > .option-foot, .option > .suggestions { order: 2; }
   .option-actions > button:first-child { flex: 1 1 100%; min-height: 48px; }
   .option-actions > button.ghost { flex: 1 1 0; }
+  /* With Build again: it and Save share the first row. */
+  .option-actions > button.rebuild { flex: 1 1 34%; min-height: 48px; }
+  .option-actions > button.rebuild + button { flex: 1 1 56%; min-height: 48px; }
   .option-actions .menu-list { top: auto; bottom: calc(100% + 6px); }
   body:has(.option-actions) #toast { bottom: calc(132px + env(safe-area-inset-bottom)); }
 }
@@ -1096,3 +1099,70 @@ table.club-avg td.band-below { color: var(--up); font-weight: 600; }
 /* Plus ones (plus_ones.sql) on Players. */
 .badge.plus-one { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 35%, transparent); margin-left: 6px; }
 .member-view { margin: 0 0 12px; overflow-x: auto; }
+
+/* ---------- Teams on a phone: teams first, slim cards, swap panel ---------- */
+.setup-line, .option-actions > button.rebuild { display: none; }
+@media (max-width: 640px) {
+  /* Once teams are on screen the setup folds into one line above them. */
+  .teams-page.has-teams .setup-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 10px 14px; margin: 0 0 12px;
+    text-align: left; color: var(--fg); background: var(--surface); border: 1px solid var(--line); font-weight: 400; }
+  .setup-line:hover { filter: none; border-color: var(--line-strong); }
+  .setup-line b { display: block; font-size: .95rem; }
+  .setup-line .muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .setup-toggle { color: var(--primary); font-weight: 600; font-size: .85rem; white-space: nowrap; }
+  .teams-page.has-teams .teams-setup:not(.open) { display: none; }
+  .option-actions > button.rebuild { display: inline-flex; align-items: center; justify-content: center; }
+
+  /* Options scroll sideways instead of wrapping into big blocks. */
+  .option-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 14px -12px 0; padding: 0 12px 2px; }
+  .option-tabs::-webkit-scrollbar { display: none; }
+  .option-tabs button { flex: 0 0 auto; min-height: 48px; padding: 6px 14px; border-radius: 999px; }
+
+  /* Slim team cards, two to a row: names and short marks. The rest is in the swap panel. */
+  .team-grid:not([data-n="1"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .team-grid .team { padding: 10px 8px 8px; gap: 6px; border-top-width: 4px; }
+  .team-grid .team h4 { font-size: 1.25rem; line-height: 1.05; }
+  .team-grid .team header { gap: 4px; }
+  .team-grid .team .total { font-size: .85rem; font-family: var(--body); color: var(--muted); }
+  .team-grid .team .total small, .team-grid .team > .captain-pick, .team-grid .team .avatar, .team-grid .team li .share,
+  .team-grid .team li .lock[aria-pressed=false], .team-grid .team .stats, .option-foot .skills-btn { display: none; }
+  .team-grid .team ul { gap: 2px; }
+  .team-grid .team li { gap: 4px; font-size: .9rem; }
+  .team-grid .team li .pick { min-height: 40px; padding: 2px 6px; margin: 0; gap: 4px; }
+  .team-grid .team li .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .team-grid .team li .lock { min-height: 28px; width: 28px; }
+  .team-grid .team li .lock svg { width: 14px; height: 14px; }
+  .team-grid .team li .badge { padding: 1px 5px; font-size: .7rem; }
+  /* Long badges show their short form: Setter -> S, Sets all game -> S+, Backup -> B, Not playing -> Off. */
+  .team-grid .team li .badge[data-short] { font-size: 0; }
+  .team-grid .team li .badge[data-short]::after { content: attr(data-short); font-size: .7rem; }
+
+  /* The swap panel. */
+  html.sheet-open, html.sheet-open body { overflow: hidden; }
+  .sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: rgb(11 16 32 / .42); }
+  .swap-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 86vh; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--surface); color: var(--fg); border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 30px rgb(0 0 0 / .18); display: grid; gap: 14px; }
+  .sheet-grab { justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--line-strong); }
+  .sheet-head { display: flex; align-items: center; gap: 10px; }
+  .sheet-head h3 { margin: 0; font-size: 1.1rem; outline: none; }
+  .sheet-head p { margin: 2px 0 0; }
+  .sheet-close { width: 44px; min-height: 44px; padding: 0; font-size: 1.1rem; }
+  .sheet-team { color: color-mix(in srgb, var(--tc, var(--fg)) 72%, var(--fg)); font-weight: 600; }
+  .sheet-acts { display: flex; gap: 8px; }
+  .sheet-act { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 8px 4px;
+    background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); font-size: .8rem; font-weight: 600; }
+  .sheet-act:hover { filter: none; background: var(--surface-2); }
+  .sheet-act svg { width: 20px; height: 20px; }
+  .sheet-act.on { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); border-color: var(--primary); }
+  .swap-sheet .replace-row { flex-wrap: wrap; }
+  .swap-sheet .replace-row select { flex: 1 1 160px; }
+  .swap-sheet h4 { margin: 0 0 4px; font-size: .95rem; }
+  .sheet-best ol { list-style: none; margin: 0; padding: 0; }
+  .sheet-best li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .sheet-best li button { min-height: 44px; padding-inline: 16px; }
+  .sheet-any { border-top: 1px solid var(--line); padding-top: 10px; }
+  .sheet-group { margin: 10px 0 6px; font: 700 1.05rem/1.1 var(--display); color: color-mix(in srgb, var(--tc) 72%, var(--fg)); }
+  .sheet-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sheet-chips .chip-btn { min-height: 40px; padding: 6px 14px; border-radius: 999px; background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); font-weight: 500; font-size: .9rem; }
+}
