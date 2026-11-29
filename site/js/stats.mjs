@@ -230,6 +230,33 @@ export function startRotation(game, s, lineup) {
   return new Set(ids).size === 6 && ids.every(p => lineup.includes(p)) && lineup.length === 6 ? ids : null;
 }
 
+// The starting rotation that puts side s where it stands now: `now` = [pid in 1, in 2, … in 6] for the rally being
+// tagged, entered by someone looking at the video. The tags since the start move the team round (one spot per
+// side-out), so the start is `now` turned back that many spots: the one turn of it whose court now is `now`.
+// Once the team has served, who served places the court now whatever the turn, so the turn is the one whose first
+// server is who really served first (position 1 if it served the game's first rally, else 2).
+// `server`: who serves the rally being tagged, when it's tagged; else the suggested next server is used.
+// -> [pid in 1 … 6] to save as the start, or null when no turn fits (not six a side).
+export function startFromNow(rallies, game, s, now, server = null) {
+  const seq = nextSeq(rallies), root = p => rootOf(game, s, p), want = now.map(root).join();
+  const done = rallies.filter(r => r.won).at(-1), open = rallies.at(-1)?.won ? null : rallies.at(-1);
+  const serving = (open ? open.serve : done?.won ?? null) === s;
+  const upNext = (rs, g) => { const c = serveCycle(rs, g, s); return nextServer(rs, s, lineupAt(g, s, nextSeq(rs)), c.fixed, joinsOf(g, s), c.how === 'set' ? c.order : null); };
+  const f = rallies.findIndex(r => r.serve === s && r.touches.some(t => t.a === 'serve'));
+  const first = f < 0 ? null : root(rallies[f].touches.find(t => t.a === 'serve').p);
+  let fits = null;
+  for (let k = 0; k < 6; k++) {
+    const start = [...now.slice(k), ...now.slice(0, k)].map(root);
+    const g = { ...game, rotation: { ...(game.rotation ?? {}), [s]: start } };
+    const p = serving ? server ?? upNext(rallies, g) : null;
+    const spots = courtNow(rallies, g, s, p)?.spots;
+    if (!spots || [1, 2, 3, 4, 5, 6].map(i => root(spots[i])).join() !== want) continue;
+    if (first == null || root(upNext(rallies.slice(0, f), g)) === first) return start;
+    fits ??= start;
+  }
+  return fits;
+}
+
 // Each team's rotations in one game, named by the player serving in it (position 1). A team stays in a rotation
 // while it serves and while it receives after losing the serve; it moves to the next one when it wins a side-out.
 // So a rally counts for the serving team's rotation of its server, and for the receiving team's rotation of the

@@ -5,7 +5,7 @@ import { moments } from '../suggest.mjs';
 import { activeUpload, savedUpload, sentShare, uploadVideo } from '../upload.mjs';
 import { SKILLS, teamNames, WEIGHTS } from '../teams.mjs';
 import { ADJUST_MIN_GAMES, analyze, BLOWOUT, CLOSE, finished, MIN_FIT, nextPairing, playerStats, PRIOR_GAMES, resultAdjustments, scoreError, scoreKnown, scoreText, TARGET } from '../scores.mjs';
-import { ACTIONS, courtNow, endsRally, GAME_LINKS, inSpot, joinsOf, lineupAt, linkGame, flipSides, fromRows, gradeLabel, nextServer, other, passSpots, recap, score, serveCycle, sideOf, suggestAction, tally, teamSummary, usualSetter } from '../stats.mjs';
+import { ACTIONS, courtNow, frontMiddle, startFromNow, endsRally, GAME_LINKS, inSpot, joinsOf, lineupAt, linkGame, flipSides, fromRows, gradeLabel, nextServer, other, passSpots, recap, score, serveCycle, sideOf, suggestAction, tally, teamSummary, usualSetter } from '../stats.mjs';
 import { attendance, MIN_GAMES_FOR_RECORD, record, REGULAR_GAP, seasonRecap } from '../club.mjs';
 import { seasonImage } from '../seasonimg.mjs';
 import { dayTitle, evenness, GAP_SCALE, num2, recapButton, setGameDate, previewPng } from './teams.mjs';
@@ -901,10 +901,11 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
   const sideKey = `setme-court-${g.id}`;
   let leftTeam = (() => { try { return localStorage.getItem(sideKey) === 'b' ? 'b' : 'a'; } catch { return 'a'; } })();
   const HALF = { left: [[5, 4], [6, 3], [1, 2]], right: [[2, 1], [3, 6], [4, 5]] };
-  // Set rotation (rotation.sql): who stood in each spot as the game began, for a team that started with six.
+  // Set rotation (rotation.sql): entered as the team stands in the rally being tagged, saved as where it stood
+  // when the game began (startFromNow turns it back past the side-outs tagged since), for a team with six.
   let rotEdit = null;   // the side being set
   const starters = s => lineupAt(g, s, 1);
-  const canRotate = s => !ro && (g.links || 'rotation' in g) && starters(s).length === 6;
+  const canRotate = s => !ro && (g.links || 'rotation' in g) && starters(s).length === 6 && here(s).length === 6;
   const saveRotation = async (s, ids) => {
     const rotation = { ...(g.rotation ?? {}) };
     if (ids) rotation[s] = ids; else delete rotation[s];
@@ -916,7 +917,8 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
     toast(ids ? `${name[s]}'s rotation set` : `${name[s]}'s rotation cleared`); paintPad();
   };
   const rotationEditor = (s, where) => {
-    const now = g.rotation?.[s] ?? [], who = starters(s);
+    const court = courtOf(s)?.spots ?? {}, who = here(s);
+    const now = [1, 2, 3, 4, 5, 6].map(k => court[k] ?? null);
     const pickers = new Map();
     const spot = k => {
       const el = h('select', { 'aria-label': `${name[s]} position ${k}`, class: 'rot-pick' }, h('option', { value: '' }, `${k}`),
@@ -931,10 +933,17 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
     const save = () => {
       const ids = [1, 2, 3, 4, 5, 6].map(k => Number(pickers.get(k).value));
       if (ids.some(p => !p) || new Set(ids).size !== 6) return toast('Put one player in each spot');
-      saveRotation(s, ids);
+      const start = startFromNow(rallies, g, s, ids, s === serving() ? open()?.touches.find(t => t.a === 'serve')?.p ?? null : null);
+      const one = courtOf(s)?.spots?.[1];
+      if (!start) return toast(one != null && one !== ids[0] ? `${pn(one)} is serving in the tags, so they go in 1` : 'That doesn\'t fit who has served so far');
+      saveRotation(s, start);
     };
+    const mid = frontMiddle(g, s);
+    if (mid != null) return h('div', { class: `court-half ${where} rot-edit` },
+      h('p', { class: 'muted small rot-help' }, `${pn(mid)} stays front middle, so where everyone stands comes from who served. To set the rotation by hand, pick Nobody under Stayed front middle first.`),
+      h('div', { class: 'rot-actions' }, h('button', { type: 'button', class: 'ghost sm', onclick: () => { rotEdit = null; paintPad(); } }, 'Close')));
     return h('div', { class: `court-half ${where} rot-edit` },
-      h('p', { class: 'muted small rot-help' }, 'Where each player stood when the game began.'),
+      h('p', { class: 'muted small rot-help' }, rallies.some(r => r.won) ? 'Where each player is standing in this rally.' : 'Where each player stood when the game began.'),
       h('div', { class: 'court-spots' }, cells),
       h('div', { class: 'rot-actions' }, h('button', { type: 'button', class: 'sm', onclick: save }, 'Save'),
         h('button', { type: 'button', class: 'ghost sm', onclick: () => { rotEdit = null; paintPad(); } }, 'Cancel'),

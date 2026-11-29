@@ -1,5 +1,5 @@
 // Run: node tests/test_stats.mjs
-import { bestPlayers, gameScore, isSetter, flipSides, recap, score, suggestAction, nextServer, teamSummary, tally, tallyFromCounts, fromRows, metrics, statRatings, levelOf, SKILL_STATS, withDays, endsRally, rotations, gameDetail, positions, serveCycle, courtNow, usualSetter, passSpots, lineupAt, rootOf, inSpot, startRotation, linkGame } from '../site/js/stats.mjs';
+import { bestPlayers, gameScore, isSetter, flipSides, recap, score, suggestAction, nextServer, teamSummary, tally, tallyFromCounts, fromRows, metrics, statRatings, levelOf, SKILL_STATS, withDays, endsRally, rotations, gameDetail, positions, serveCycle, courtNow, usualSetter, passSpots, lineupAt, rootOf, inSpot, startRotation, startFromNow, linkGame } from '../site/js/stats.mjs';
 
 let fail = 0;
 const ok = (title, cond, ...info) => { if (!cond) { fail++; console.log('FAIL', title, ...info); } };
@@ -382,6 +382,26 @@ ok('levels between steps', Math.abs(levelOf(SKILL_STATS.receiving.steps, 1.4) - 
   ok('links: marked, embedded rows gone', g.links === true && !('game_rotation' in g) && !('game_joins' in g));
   ok('links: works with the rest', lineupAt(g, 'a', 6).join() === '1,2,4,5,6,13');
   ok('links: before the tables, unchanged', linkGame({ id: 2, joins: [] }).links === undefined);
+}
+
+// Setting the rotation partway through a game: entered as the team stands now, saved as where it began.
+{
+  const g = { players_a: [1, 2, 3, 4, 5, 6], players_b: [7, 8, 9, 10, 11, 12], rotation: null, joins: [] };
+  const R = (seq, serve, won, p) => ({ seq, serve, won, touches: [{ p, a: 'serve', g: won === serve ? 3 : 0 }] });
+  // b serves and misses, a sides out and serves (player 2), misses; b serves (8) and misses; a serves (3), open rally.
+  const rs = [R(1, 'b', 'a', 7), R(2, 'a', 'b', 2), R(3, 'b', 'a', 8), { seq: 4, serve: 'a', won: null, touches: [] }];
+  const start = [1, 2, 3, 4, 5, 6], now = [3, 4, 5, 6, 1, 2];   // a has sided out twice since the start
+  ok('rot now: turned back to the start', startFromNow(rs, g, 'a', now)?.join() === start.join());
+  const set = { ...g, rotation: { a: startFromNow(rs, g, 'a', now) } };
+  ok('rot now: court shows what was entered', Object.values(courtNow(rs, set, 'a', 3).spots).join() === now.join());
+  ok('rot now: before any rally it is the start', startFromNow([], g, 'a', start)?.join() === start.join());
+  // Received first and sided out, nobody on a has served yet: what's entered is the rotated court, so the start is one back.
+  const so = [R(1, 'b', 'a', 7)], seen = [2, 3, 4, 5, 6, 1];
+  const st = startFromNow(so, g, 'a', seen);
+  ok('rot now: after the first side-out, start is one back', st?.join() === '1,2,3,4,5,6');
+  const c1 = courtNow(so, { ...g, rotation: { a: st } }, 'a', 2);
+  ok('rot now: after the first side-out, court as entered', [1, 2, 3, 4, 5, 6].map(k => c1.spots[k]).join() === seen.join());
+  ok('rot now: five a side: none', startFromNow(rs, { ...g, players_a: [1, 2, 3, 4, 5] }, 'a', [1, 2, 3, 4, 5]) === null);
 }
 
 console.log(fail ? `${fail} failed` : 'stats: all passed');
