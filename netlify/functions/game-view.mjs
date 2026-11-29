@@ -102,7 +102,7 @@ export default async (req) => {
       // Suggestions the super dismissed; null before suggestions.sql (then no suggestions are shown).
       const dismissed = me.role === 'super' ? await rest(`highlight_dismissed?game_id=eq.${g.id}&select=t,kind`).then(r => r.map(x => ({ t: Number(x.t), kind: x.kind })), () => null) : null;
       const fix = me.role === 'super' ? await fixOf(g).catch(() => null) : null;
-      return json({ rallies, video, pending, highlights, dismissed, fix, tags_end: g.tags_end ?? null, rotation: g.rotation ?? null, middle: { set: !!g.middle_set, a: g.middle_a ?? null, b: g.middle_b ?? null }, joins: Array.isArray(g.joins) ? g.joins : [] });
+      return json({ rallies, video, pending, highlights, dismissed, fix, tags_end: g.tags_end ?? null, tags_start: g.tags_start ?? null, rotation: g.rotation ?? null, middle: { set: !!g.middle_set, a: g.middle_a ?? null, b: g.middle_b ?? null }, joins: Array.isArray(g.joins) ? g.joins : [] });
     }
   } catch (e) {
     return json({ error: e.message }, 400);
