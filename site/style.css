@@ -431,6 +431,12 @@ tbody tr:hover { background: var(--surface-2); }
   table.stack td:first-child { grid-column: 1 / -1; font-weight: 600; }
   table.stack td:first-child::before, table.stack td:empty::before, table.stack td:not([data-label])::before { content: none; }
   table.stack td:empty { display: none; }
+  /* Rankings: the place sits beside the name on the first line ("3  Sara"). */
+  table.stack td.rank { grid-column: 1; grid-row: 1; align-self: center; font: 700 1.1rem/1 var(--display); color: var(--muted); }
+  table.stack td.rank::before { content: '#'; display: inline; font: inherit; color: inherit; }
+  table.stack td.rank { flex-direction: row; }
+  table.stack td.rank + td { grid-column: 2 / -1; grid-row: 1; font-weight: 600; }
+  table.stack td.rank:empty + td { grid-column: 1 / -1; }
 }
 
 /* Swapping players: tap one, then one on another team. */
@@ -1166,3 +1172,6 @@ table.club-avg td.band-below { color: var(--up); font-weight: 600; }
   .sheet-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .sheet-chips .chip-btn { min-height: 40px; padding: 6px 14px; border-radius: 999px; background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); font-weight: 500; font-size: .9rem; }
 }
+
+/* The # column in rankings. */
+th.rank, td.rank { width: 2.5rem; color: var(--muted); font-variant-numeric: tabular-nums; }
