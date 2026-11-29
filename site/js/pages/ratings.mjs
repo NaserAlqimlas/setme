@@ -3,12 +3,16 @@ import { combineRatings, RATED, SKILLS, weightedTotal } from '../teams.mjs';
 import { metrics, SETME_CLEARS, SKILL_STATS, statRatings, tallyFromCounts, withDays } from '../stats.mjs';
 import { raterPicker } from './teams.mjs';
 import { pct, pts } from './scores.mjs';
-import { band, BAND_WORD, MIN_PLAYERS, MIN_TAGGED_GAMES, RATING_SKILLS } from '../averages.mjs';
+import { band, BAND_WORD, MIN_PLAYERS, MIN_TAGGED_GAMES, rankOf, RATING_SKILLS } from '../averages.mjs';
 
 // All ratings / My ratings: coverage, rating history charts, raters.
 
 // Set by a profile's "Rating history" link: the All ratings page opens that player's history.
 let pendingHistory = null;
+
+const rankHead = () => h('th', { class: 'num rank', scope: 'col', 'data-label': '#', title: 'Place in the order shown' }, '#');
+const rankCell = n => h('td', { class: 'num rank' }, n == null ? '' : String(n));
+
 export const openHistory = id => { pendingHistory = id; };
 
 // ---------- all ratings (organizers and super) ----------
@@ -72,7 +76,7 @@ export async function ratingsPage() {
 
   const body = h('tbody');
   const draw = () => {
-    if (all && sel?.length === 0) return body.replaceChildren(h('tr', {}, h('td', { colspan: COLS.length, class: 'warn' }, 'Please select at least one rater.')));
+    if (all && sel?.length === 0) return body.replaceChildren(h('tr', {}, h('td', { colspan: COLS.length + 1, class: 'warn' }, 'Please select at least one rater.')));
     const rid = !all ? me.id : sel?.length === 1 ? sel[0] : '';
     const mine = new Map(ratings.filter(r => r.rater_id === rid).map(r => [r.player_id, r]));
     // One rater who left some skills blank (SetMe never rates hustle): the total fills those in from the skills they
@@ -105,11 +109,12 @@ export async function ratingsPage() {
       th.setAttribute('aria-sort', k === sortKey ? (desc ? 'descending' : 'ascending') : 'none');
       th.replaceChildren(k === 'name' || k === 'total' || k === 'weighted' || k === 'raters' ? label : SHORT[k], h('span', { class: 'arrow' }, k === sortKey ? (desc ? ' ↓' : ' ↑') : ''));
     }
-    if (!rows.length) return body.replaceChildren(h('tr', {}, h('td', { colspan: COLS.length, class: 'muted' }, show === 'rated' ? 'Nobody is rated yet.' : all ? 'Everyone is rated.' : 'You\'ve rated everyone.')));
+    if (!rows.length) return body.replaceChildren(h('tr', {}, h('td', { colspan: COLS.length + 1, class: 'muted' }, show === 'rated' ? 'Nobody is rated yet.' : all ? 'Everyone is rated.' : 'You\'ve rated everyone.')));
     const near = (v, approx) => approx ? h('span', { title: 'Some skills weren\'t rated by them; filled in from the ones they did rate' }, `≈${fmt(v)}`) : fmt(v);
-    body.replaceChildren(...rows.map(({ p, vals, key, approx }) => {
+    const pos = rankOf(rows, r => sortKey === 'name' ? null : r.key[sortKey]);
+    body.replaceChildren(...rows.map(({ p, vals, key, approx }, n) => {
       const guess = all && !rid && combined.get(p.id).guess;
-      return h('tr', {}, h('td', {}, h('button', { type: 'button', class: 'name-link', title: 'Show rating history', onclick: () => hist.show(p.id) }, p.name),
+      return h('tr', {}, rankCell(pos[n]), h('td', {}, h('button', { type: 'button', class: 'name-link', title: 'Show rating history', onclick: () => hist.show(p.id) }, p.name),
         all && ' ', all && h('a', { href: `#player/${p.id}`, class: 'profile-link', title: `${p.name}'s profile`, 'aria-label': `${p.name}'s profile` }, '↗'),
         p.playing && ' ', p.playing && h('span', { class: 'badge on' }, 'Playing'),
         guess && ' ', guess && h('span', { class: 'badge' }, `${guess[0].toUpperCase()}${guess.slice(1)} (guess)`)), vals.map((v, i) => h('td', { class: 'num' }, forPlayer(RATED[i], p) ? fmt(v) : '–')),
@@ -127,7 +132,7 @@ export async function ratingsPage() {
     h('div', { class: 'card toolbar' },
       h('label', { class: 'sort' }, h('span', {}, 'Sort by'), sortSel), dirBtn,
       seg([['all', 'All'], ['rated', 'Rated'], ['unrated', all ? 'Unrated' : 'Not rated yet']], show, v => { show = v; draw(); }, 'Show')),
-    h('div', { class: 'card scroll' }, stacked(h('table', {}, h('thead', {}, h('tr', {}, [...heads.values()])), body))),
+    h('div', { class: 'card scroll' }, stacked(h('table', {}, h('thead', {}, h('tr', {}, rankHead(), [...heads.values()])), body))),
     hist.el,
     all && clubAveragesCard(),
     all && coverageCard(players, ratings, short),
@@ -262,12 +267,13 @@ function matchStatsCard(players, ratings, setmeId, canSave) {
         th.setAttribute('aria-sort', k === sortKey ? (desc ? 'descending' : 'ascending') : 'none');
         th.replaceChildren(COLS[i][1], h('span', { class: 'arrow' }, k === sortKey ? (desc ? ' ↓' : ' ↑') : ''));
       });
-      tbody.replaceChildren(...list.map(({ p, m }) => h('tr', {}, h('td', {}, p.name),
+      const pos = rankOf(list, r => sortKey === 'name' ? null : val(r, sortKey));
+      tbody.replaceChildren(...list.map(({ p, m }, n) => h('tr', {}, rankCell(pos[n]), h('td', {}, p.name),
         [m.games, m.serves, pct(m.aceRate), pct(m.serveErr), m.passes ? `${num(m.passAvg)} (${m.passes})` : '–', m.sets ? `${num(m.setAvg)} (${m.sets})` : '–', m.attacks, pct(m.killRate), num(m.attackEff),
           num(m.stuffsPerGame), num(m.digsPerGame), m.digs ? `${num(m.digAvg)} (${m.digs})` : '–'].map(v => h('td', { class: 'num' }, String(v))))));
     };
     draw();
-    const table = stacked(h('table', {}, h('thead', {}, h('tr', {}, heads)), tbody));
+    const table = stacked(h('table', {}, h('thead', {}, h('tr', {}, rankHead(), heads)), tbody));
 
     // SetMe's ratings: preview the changes, then write them as the SetMe rater.
     const current = new Map(setmeId ? ratings.filter(r => r.rater_id === setmeId).map(r => [r.player_id, r]) : []);

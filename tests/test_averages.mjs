@@ -40,3 +40,10 @@ test('statAverages: only players with enough tagged games', () => {
   assert.equal(club.killRate.mid, .35);
   assert.equal(statAverages(rows, new Set([1, 2])).club.killRate, null);   // too few active
 });
+
+test('rankings: places in the order shown, ties share a place, no value gets none', async () => {
+  const { rankOf } = await import('../site/js/averages.mjs');
+  assert.deepEqual(rankOf([9, 8, 8, 7, null].map(v => ({ v })), r => r.v), [1, 2, 2, 4, null]);
+  assert.deepEqual(rankOf([1, 2, 3].map(v => ({ v })), r => r.v), [1, 2, 3]);
+  assert.deepEqual(rankOf([{ v: 1 }, { v: 2 }], () => null), [null, null]);
+});

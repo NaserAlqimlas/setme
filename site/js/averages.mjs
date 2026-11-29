@@ -64,3 +64,16 @@ export function statAverages(rows, active = null) {
   const players = new Map([...tallies].map(([id, t]) => [Number(id), metrics(t)]));
   return { players, club: Object.fromEntries(STAT_KEYS.map(k => [k, spread([...players.values()].map(m => m[k]))])) };
 }
+
+// Place in a ranking (the # column): 1, 2, 3… in the order the table is sorted, ties sharing a place (1, 2, 2, 4).
+// Rows without a value (sorted last) and tables sorted by name get none.
+export function rankOf(rows, valueOf) {
+  const out = []; let last, place = 0;
+  rows.forEach((r, i) => {
+    const v = valueOf(r);
+    if (v == null) return out.push(null);
+    if (v !== last) { place = i + 1; last = v; }
+    out.push(place);
+  });
+  return out;
+}
