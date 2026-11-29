@@ -1,5 +1,5 @@
 // Run: node tests/test_stats.mjs
-import { bestPlayers, gameScore, isSetter, flipSides, recap, score, suggestAction, nextServer, teamSummary, tally, tallyFromCounts, fromRows, metrics, statRatings, levelOf, SKILL_STATS, withDays, endsRally, rotations, gameDetail, positions, serveCycle, courtNow, usualSetter, passSpots, lineupAt, rootOf, inSpot, startRotation, startFromNow, linkGame } from '../site/js/stats.mjs';
+import { bestPlayers, gameScore, isSetter, flipSides, recap, score, suggestAction, nextServer, teamSummary, tally, tallyFromCounts, fromRows, metrics, statRatings, levelOf, SKILL_STATS, withDays, endsRally, rotations, gameDetail, positions, serveCycle, courtNow, usualSetter, passSpots, lineupAt, rootOf, inSpot, startRotation, startFromNow, linkGame, inPlay, forServe } from '../site/js/stats.mjs';
 
 let fail = 0;
 const ok = (title, cond, ...info) => { if (!cond) { fail++; console.log('FAIL', title, ...info); } };
@@ -402,6 +402,22 @@ ok('levels between steps', Math.abs(levelOf(SKILL_STATS.receiving.steps, 1.4) - 
   const c1 = courtNow(so, { ...g, rotation: { a: st } }, 'a', 2);
   ok('rot now: after the first side-out, court as entered', [1, 2, 3, 4, 5, 6].map(k => c1.spots[k]).join() === seen.join());
   ok('rot now: five a side: none', startFromNow(rs, { ...g, players_a: [1, 2, 3, 4, 5] }, 'a', [1, 2, 3, 4, 5]) === null);
+}
+
+// A point played for serve (tags_start): not in the score, team numbers or rotations; its winner serves first.
+{
+  const g = { players_a: [1, 2, 3, 4, 5, 6], players_b: [7, 8, 9, 10, 11, 12], rotation: { b: [7, 8, 9, 10, 11, 12] }, joins: [], tags_start: 1 };
+  const R = (seq, serve, won, p) => ({ seq, serve, won, touches: [{ p, a: 'serve', g: won === serve ? 3 : 0 }] });
+  const pre = [R(1, 'a', 'b', 3)];   // a's player 3 served for serve and missed: b serves first
+  ok('serve point: left out', inPlay(pre, g).length === 0 && forServe(pre[0], g) && !forServe({ seq: 2 }, g));
+  ok('serve point: not a server in a\'s order', serveCycle(pre, g, 'a').order.length === 0);
+  ok('serve point: no team numbers', teamSummary(pre, g).a.errors === 0 && teamSummary(pre, g).b.received === 0);
+  const c = courtNow(pre, g, 'b', 7);
+  ok('serve point: winner serves first from position 1', c?.spots[1] === 7 && c?.spots[2] === 8);
+  const rs = [...pre, R(2, 'b', 'a', 7), R(3, 'a', 'a', 2)];
+  ok('serve point: score from the game only', score(inPlay(rs, g)).a === 2 && score(inPlay(rs, g)).b === 0);
+  ok('serve point: a\'s first server is the first in its order', serveCycle(rs, g, 'a').order[0] === 2);
+  ok('serve point: without it the point counts', inPlay(rs, { ...g, tags_start: null }).length === 3);
 }
 
 console.log(fail ? `${fail} failed` : 'stats: all passed');

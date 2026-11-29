@@ -4,7 +4,7 @@
 // here (Upload several) and can go from a game to tagging it.
 import { ask, callFn, fill, h, me, pageHead, q, render, sb, bigVideoButton, isBigVideo, spinner, TEAM_COLORS, toast, withSpinner } from '../ui.mjs';
 import { frameKey, jumpTo, playAt, rallyAt, stepFrame, watchFps } from '../rallytimes.mjs';
-import { ACTIONS, bestPlayers, FRONT_ROW, fromRows, gameDetail, gradeLabel, POSITIONS, positions, recap, rotations, serveCycle, tally, teamSummary } from '../stats.mjs';
+import { ACTIONS, bestPlayers, forServe, FRONT_ROW, fromRows, gameDetail, gradeLabel, POSITIONS, positions, recap, rotations, serveCycle, tally, teamSummary } from '../stats.mjs';
 import { matchFiles, numbered, problems } from '../bulkmatch.mjs';
 import { trayDrop, trayPut, uploadVideo } from '../upload.mjs';
 import { openTagging } from './scores.mjs';
@@ -204,7 +204,7 @@ function gameView(g, back) {
     else fill(fix, h('p', { class: 'muted' }, 'This game can\'t be fixed here. Fix it on Scores.'));
     const rallies = fromRows(d.rallies ?? []);
     const game = { team_a: g.a.k, team_b: g.b.k, players_a: g.a.players.map(p => p.id), players_b: g.b.players.map(p => p.id), score_a: g.a.score, score_b: g.b.score,
-      middle_set: !!d.middle?.set, middle_a: d.middle?.a ?? null, middle_b: d.middle?.b ?? null, joins: d.joins ?? [], rotation: d.rotation ?? null };
+      middle_set: !!d.middle?.set, middle_a: d.middle?.a ?? null, middle_b: d.middle?.b ?? null, joins: d.joins ?? [], rotation: d.rotation ?? null, tags_start: d.tags_start ?? null };
     const name = new Map([...g.a.players, ...g.b.players].map(p => [p.id, p.name]));
     const side = { a: g.a, b: g.b };
 
@@ -251,14 +251,16 @@ function gameView(g, back) {
     // Pick a player to list only their touches, each one a jump into the video.
     let only = null;
     const rallyList = h('ol', { class: 'gd-rallies' }), rallyHint = h('p', { class: 'muted small' });
+    // A point played for serve (serve_point.sql) is listed, but not numbered: the game's rally 1 comes after it.
+    const pre = done.filter(r => forServe(r, game)).length;
     const rallyRow = (i, t, body) => h('li', {}, h('button', { type: 'button', disabled: !video || t == null, onclick: () => seek(t) },
-      h('span', { class: 'muted small' }, `${i + 1}`), t != null && video ? h('span', { class: 'small' }, `▶ ${clock(t)}`) : null, ...body));
+      h('span', { class: 'muted small' }, i < pre ? '–' : `${i + 1 - pre}`), t != null && video ? h('span', { class: 'small' }, `▶ ${clock(t)}`) : null, ...body));
     const paintRallies = () => {
       if (only == null) {
         rallyHint.textContent = video ? 'Tap a rally to watch it.' : 'How each point ended.';
         return fill(rallyList, done.map((r, i) => rallyRow(i, r.t, [
           h('span', { class: 'chip plain point', style: `--tc:${color(side[r.won].k)}` }, side[r.won].name),
-          h('span', { class: 'small muted grow' }, lastTouch(r))])));
+          h('span', { class: 'small muted grow' }, forServe(r, game) ? `For serve · ${lastTouch(r)}` : lastTouch(r))])));
       }
       const rows = done.flatMap((r, i) => r.touches.filter(t => t.p === only).map(t => rallyRow(i, t.t ?? r.t, [
         h('span', { class: 'small grow' }, `${ACTIONS[t.a]?.label ?? t.a} ${gradeLabel(t.a, t.g).toLowerCase()}`),

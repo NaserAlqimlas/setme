@@ -94,6 +94,10 @@ function withJoins(order, joins) {
   }
   return out;
 }
+// Point for serve (serve_point.sql): rallies up to game.tags_start were played to decide who serves first. They
+// count for player stats, not for the score, team numbers or rotations: the game starts after them.
+export const inPlay = (rallies, game) => game?.tags_start == null ? rallies : rallies.filter(r => r.seq > game.tags_start);
+export const forServe = (r, game) => game?.tags_start != null && r.seq <= game.tags_start;
 const nextSeq = rallies => { const r = rallies.at(-1); return r && !r.won ? r.seq : Math.max(0, ...rallies.map(x => x.seq ?? 0)) + 1; };
 
 // Who serves for this side next. Same server while their side keeps the serve; after a side-out, the next player in
@@ -139,6 +143,7 @@ export function nextServer(rallies, side, lineup, fixed = null, joins = [], cycl
 
 // Team numbers for one game: points won serving, side-out rate, aces, kills, stuffs and errors given away.
 export function teamSummary(rallies, game) {
+  rallies = inPlay(rallies, game);
   const out = { a: { served: 0, held: 0, received: 0, sideOut: 0, aces: 0, kills: 0, stuffs: 0, errors: 0 } };
   out.b = { ...out.a };
   for (const r of rallies) {
@@ -174,6 +179,7 @@ export function frontMiddle(game, s) {
 // Everything here is by spot: a substitute counts as the player they replaced (rootOf), so order, fixed and serverOf
 // name the starting player of each spot; inSpot says who was in it in a given rally.
 export function serveCycle(rallies, game, s) {
+  rallies = inPlay(rallies, game);
   const js = lateOf(game, s), subIn = new Set(subsOf(game, s).map(j => j.p));
   // Everyone who started a spot (a late player who never came isn't counted; a substitute is in their player's spot).
   const lineup = (game[`players_${s}`] ?? []).filter(p => !js.some(j => j.p === p && j.from == null) && !subIn.has(p));
@@ -237,10 +243,10 @@ export function startRotation(game, s, lineup) {
 // server is who really served first (position 1 if it served the game's first rally, else 2).
 // `server`: who serves the rally being tagged, when it's tagged; else the suggested next server is used.
 // -> [pid in 1 … 6] to save as the start, or null when no turn fits (not six a side).
-export function startFromNow(rallies, game, s, now, server = null) {
-  const seq = nextSeq(rallies), root = p => rootOf(game, s, p), want = now.map(root).join();
-  const done = rallies.filter(r => r.won).at(-1), open = rallies.at(-1)?.won ? null : rallies.at(-1);
-  const serving = (open ? open.serve : done?.won ?? null) === s;
+export function startFromNow(all, game, s, now, server = null) {
+  const rallies = inPlay(all, game), root = p => rootOf(game, s, p), want = now.map(root).join();
+  const open = all.at(-1)?.won ? null : all.at(-1);
+  const serving = (open ? open.serve : all.at(-1)?.won ?? null) === s;
   const upNext = (rs, g) => { const c = serveCycle(rs, g, s); return nextServer(rs, s, lineupAt(g, s, nextSeq(rs)), c.fixed, joinsOf(g, s), c.how === 'set' ? c.order : null); };
   const f = rallies.findIndex(r => r.serve === s && r.touches.some(t => t.a === 'serve'));
   const first = f < 0 ? null : root(rallies[f].touches.find(t => t.a === 'serve').p);
@@ -266,6 +272,7 @@ export function startFromNow(rallies, game, s, now, server = null) {
 // and best / worst: the server of the rotation with the highest / lowest net, among those with at least `min`
 // rallies (none when fewer than two rotations qualify or they're all level).
 export function rotations(rallies, game, min = 3) {
+  rallies = inPlay(rallies, game);
   const out = {};
   const done = rallies.filter(r => r.won);
   for (const s of ['a', 'b']) {
@@ -310,6 +317,7 @@ export function rotations(rallies, game, min = 3) {
 export const POSITIONS = [[1, 'Back right'], [2, 'Front right'], [3, 'Front middle'], [4, 'Front left'], [5, 'Back left'], [6, 'Back middle']];
 export const FRONT_ROW = [2, 3, 4];
 export function positions(rallies, game) {
+  rallies = inPlay(rallies, game);
   const out = {};
   const done = rallies.filter(r => r.won);
   const blank = () => Object.fromEntries(Object.entries(ACTIONS).map(([a, d]) => [a, Object.fromEntries(d.grades.map(([g]) => [g, 0]))]));
@@ -352,8 +360,8 @@ export function positions(rallies, game) {
 // Where a team stands in the rally being tagged, for laying out the tag screen like the court. Same rules as
 // positions(); `server` is who serves this rally when the team serves (tagged, or the suggested next server).
 // -> { spots: { 1..6: pid }, unplaced: [pid], fixed } or null when it can't be told (not six a side, nobody served yet).
-export function courtNow(rallies, game, s, server = null) {
-  const seq = nextSeq(rallies), here = lineupAt(game, s, seq);
+export function courtNow(all, game, s, server = null) {
+  const seq = nextSeq(all), rallies = inPlay(all, game), here = lineupAt(game, s, seq);
   if (here.length !== 6) return null;   // five a side: no fixed spots
   // Worked out by spot (serveCycle), then each spot's player now put in.
   const lineup = here.map(p => rootOf(game, s, p));
@@ -361,8 +369,8 @@ export function courtNow(rallies, game, s, server = null) {
   const { order: served, fixed, serverOf } = serveCycle(rallies, game, s);
   const order = served.filter(p => lineup.includes(p));
   const rot = lineup.filter(p => p !== fixed);
-  const current = rallies.at(-1)?.won ? null : rallies.at(-1);
-  const serving = (current ? current.serve : rallies.at(-1)?.won ?? null) === s;
+  const current = all.at(-1)?.won ? null : all.at(-1);   // a point for serve: its winner serves first
+  const serving = (current ? current.serve : all.at(-1)?.won ?? null) === s;
   // A new server this rally joins the order (servers are listed in the order they first served).
   if (serving && server != null && server !== fixed && rot.includes(server) && !order.includes(server)) order.push(server);
   if (order.length === rot.length - 1) order.push(rot.find(p => !order.includes(p)));
@@ -409,6 +417,7 @@ export function passSpots(rallies, game, s, k = 2) {
 //     and the side-out rate after a good pass (2 or 3) and after a poor one (0 or 1)
 //   attackEff: (kills - errors - blocked) / attacks, null without attacks
 export function gameDetail(rallies, game) {
+  rallies = inPlay(rallies, game);
   const out = {};
   for (const s of ['a', 'b']) out[s] = { from: { kills: 0, aces: 0, blocks: 0, errors: 0, other: 0 }, run: 0,
     pass: { n: 0, sum: 0, good: 0, goodWon: 0, poor: 0, poorWon: 0 }, attacks: 0, attackEff: null, kills: 0, attackErr: 0 };
