@@ -9,6 +9,8 @@ import { band, BAND_WORD, MIN_PLAYERS, MIN_TAGGED_GAMES, rankOf, RATING_SKILLS }
 
 // Set by a profile's "Rating history" link: the All ratings page opens that player's history.
 let pendingHistory = null;
+// Everyone, core members or plus ones on All ratings; kept while the app is open.
+let members = 'all';
 
 const rankHead = () => h('th', { class: 'num rank', scope: 'col', 'data-label': '#', title: 'Place in the order shown' }, '#');
 const rankCell = n => h('td', { class: 'num rank' }, n == null ? '' : String(n));
@@ -62,6 +64,9 @@ export async function ratingsPage() {
   // Sorting: tap a column header, or use the dropdown (the only way on phones, where headers are hidden).
   const COLS = [['name', 'Player'], ...RATED.map(s => [s, LABEL[s]]), ['total', 'Total'], ['weighted', 'Weighted'], ...(all ? [['raters', 'Raters']] : [])];
   let sortKey = 'name', desc = false, show = 'all';
+  // Core members, plus ones or everyone (plus_ones.sql). Shown once the column exists.
+  const hasPlus = all && players.length > 0 && 'plus_one' in players[0];
+  const inMembers = p => members === 'all' || (members === 'plus') === !!p.plus_one;
   const sortSel = h('select', { 'aria-label': 'Sort by' }, COLS.map(([k, t]) => h('option', { value: k }, t)));
   const dirBtn = h('button', { type: 'button', class: 'ghost sm sort-dir' });
   const heads = new Map(COLS.map(([k, t]) => [k, h('th', { class: k === 'name' ? 'sortable' : 'num sortable', tabindex: 0, 'aria-sort': 'none', 'data-label': RATED.includes(k) ? SHORT[k] : t })]));
@@ -93,7 +98,7 @@ export async function ratingsPage() {
         weighted: unknown && !approx ? null : weightedTotal(sk),
         raters: all && !rid ? combined.get(p.id).raters : null };
       return { p, vals, unknown, approx, key };
-    }).filter(r => show === 'all' || (show === 'unrated') === r.unknown);
+    }).filter(r => (show === 'all' || (show === 'unrated') === r.unknown) && inMembers(r.p));
     // U (unknown) always sorts last, whichever way.
     rows.sort((a, b) => {
       const x = a.key[sortKey], y = b.key[sortKey];
@@ -109,7 +114,7 @@ export async function ratingsPage() {
       th.setAttribute('aria-sort', k === sortKey ? (desc ? 'descending' : 'ascending') : 'none');
       th.replaceChildren(k === 'name' || k === 'total' || k === 'weighted' || k === 'raters' ? label : SHORT[k], h('span', { class: 'arrow' }, k === sortKey ? (desc ? ' ↓' : ' ↑') : ''));
     }
-    if (!rows.length) return body.replaceChildren(h('tr', {}, h('td', { colspan: COLS.length + 1, class: 'muted' }, show === 'rated' ? 'Nobody is rated yet.' : all ? 'Everyone is rated.' : 'You\'ve rated everyone.')));
+    if (!rows.length) return body.replaceChildren(h('tr', {}, h('td', { colspan: COLS.length + 1, class: 'muted' }, !players.some(inMembers) ? (members === 'plus' ? 'No plus ones yet. Add them on Players.' : 'No core members.') : show === 'rated' ? 'Nobody is rated yet.' : all ? 'Everyone is rated.' : 'You\'ve rated everyone.')));
     const near = (v, approx) => approx ? h('span', { title: 'Some skills weren\'t rated by them; filled in from the ones they did rate' }, `≈${fmt(v)}`) : fmt(v);
     const pos = rankOf(rows, r => sortKey === 'name' ? null : r.key[sortKey]);
     body.replaceChildren(...rows.map(({ p, vals, key, approx }, n) => {
@@ -131,7 +136,8 @@ export async function ratingsPage() {
     picker && h('div', { class: 'card' }, picker),
     h('div', { class: 'card toolbar' },
       h('label', { class: 'sort' }, h('span', {}, 'Sort by'), sortSel), dirBtn,
-      seg([['all', 'All'], ['rated', 'Rated'], ['unrated', all ? 'Unrated' : 'Not rated yet']], show, v => { show = v; draw(); }, 'Show')),
+      seg([['all', 'All'], ['rated', 'Rated'], ['unrated', all ? 'Unrated' : 'Not rated yet']], show, v => { show = v; draw(); }, 'Show'),
+      hasPlus && seg([['all', 'Everyone'], ['core', 'Core members'], ['plus', 'Plus ones']], members, v => { members = v; draw(); }, 'Members')),
     h('div', { class: 'card scroll' }, stacked(h('table', {}, h('thead', {}, h('tr', {}, rankHead(), [...heads.values()])), body))),
     hist.el,
     all && clubAveragesCard(),
