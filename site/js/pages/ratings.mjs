@@ -9,8 +9,8 @@ import { band, BAND_WORD, MIN_PLAYERS, MIN_TAGGED_GAMES, rankOf, RATING_SKILLS }
 
 // Set by a profile's "Rating history" link: the All ratings page opens that player's history.
 let pendingHistory = null;
-// Everyone, core members or plus ones on All ratings; kept while the app is open.
-let members = 'all';
+// Everyone, core members or plus ones on All ratings and on Match stats; kept while the app is open.
+let members = 'all', statsMembers = 'all';
 
 const rankHead = () => h('th', { class: 'num rank', scope: 'col', 'data-label': '#', title: 'Place in the order shown' }, '#');
 const rankCell = n => h('td', { class: 'num rank' }, n == null ? '' : String(n));
@@ -273,8 +273,10 @@ function matchStatsCard(players, ratings, setmeId, canSave) {
         th.setAttribute('aria-sort', k === sortKey ? (desc ? 'descending' : 'ascending') : 'none');
         th.replaceChildren(COLS[i][1], h('span', { class: 'arrow' }, k === sortKey ? (desc ? ' ↓' : ' ↑') : ''));
       });
-      const pos = rankOf(list, r => sortKey === 'name' ? null : val(r, sortKey));
-      tbody.replaceChildren(...list.map(({ p, m }, n) => h('tr', {}, rankCell(pos[n]), h('td', {}, p.name),
+      const shown = list.filter(r => statsMembers === 'all' || (statsMembers === 'plus') === !!r.p.plus_one);
+      const pos = rankOf(shown, r => sortKey === 'name' ? null : val(r, sortKey));
+      if (!shown.length) return tbody.replaceChildren(h('tr', {}, h('td', { colspan: COLS.length + 1, class: 'muted' }, statsMembers === 'plus' ? 'No plus ones with tagged games yet.' : 'No core members with tagged games yet.')));
+      tbody.replaceChildren(...shown.map(({ p, m }, n) => h('tr', {}, rankCell(pos[n]), h('td', {}, p.name),
         [m.games, m.serves, pct(m.aceRate), pct(m.serveErr), m.passes ? `${num(m.passAvg)} (${m.passes})` : '–', m.sets ? `${num(m.setAvg)} (${m.sets})` : '–', m.attacks, pct(m.killRate), num(m.attackEff),
           num(m.stuffsPerGame), num(m.digsPerGame), m.digs ? `${num(m.digAvg)} (${m.digs})` : '–'].map(v => h('td', { class: 'num' }, String(v))))));
     };
@@ -324,6 +326,7 @@ function matchStatsCard(players, ratings, setmeId, canSave) {
     };
     el.body.replaceChildren(
       h('p', { class: 'muted small' }, `From ${tagged} tagged game${tagged === 1 ? '' : 's'}. Only organizers and the super see these. Tap a heading to sort.`),
+      players.length > 0 && 'plus_one' in players[0] && seg([['all', 'Everyone'], ['core', 'Core members'], ['plus', 'Plus ones']], statsMembers, v => { statsMembers = v; draw(); }, 'Members'),
       h('div', { class: 'scroll' }, table),
       statsKey(),
       h('h3', { style: 'margin-top:18px' }, 'SetMe\'s ratings'),
