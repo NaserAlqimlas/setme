@@ -1180,7 +1180,7 @@ th.rank, td.rank { width: 2.5rem; color: var(--muted); font-variant-numeric: tab
    screen scrolls in its own box (sideways too) with the header pinned at the top; on phones tables are stacked
    cards with a label on every value, so there's no header row. */
 @media (min-width: 641px) {
-  .scroll:has(> table > thead), .table-wrap:has(> table > thead) { max-height: 78vh; overflow: auto; overscroll-behavior: contain; }
+  .scroll:has(> table > thead), .table-wrap:has(> table > thead) { max-height: 78vh; overflow: auto; }
   .table-wrap:has(> table > thead) { overflow-x: auto; }
   /* No padding above the header, or rows would show through the gap above it. */
   .scroll:has(> table > thead) { padding-top: 0; }
