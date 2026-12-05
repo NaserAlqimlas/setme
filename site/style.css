@@ -1175,3 +1175,14 @@ table.club-avg td.band-below { color: var(--up); font-weight: 600; }
 
 /* The # column in rankings. */
 th.rank, td.rank { width: 2.5rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Tables: the header row stays in view while a long table scrolls. On wider screens a table taller than the
+   screen scrolls in its own box (sideways too) with the header pinned at the top; on phones tables are stacked
+   cards with a label on every value, so there's no header row. */
+@media (min-width: 641px) {
+  .scroll:has(> table > thead), .table-wrap:has(> table > thead) { max-height: 78vh; overflow: auto; overscroll-behavior: contain; }
+  .table-wrap:has(> table > thead) { overflow-x: auto; }
+  /* No padding above the header, or rows would show through the gap above it. */
+  .scroll:has(> table > thead) { padding-top: 0; }
+  .scroll > table > thead th, .table-wrap > table > thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); }
+}
