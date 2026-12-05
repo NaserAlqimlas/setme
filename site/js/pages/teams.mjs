@@ -965,7 +965,7 @@ function showTeams(res, { title, locked, onLock, view: viewId = null, onView, on
               x.adds.length > 0 && h('div', { class: 'small warn-text' }, `But: ${x.adds.join('; ')}`)),
             h('button', { type: 'button', class: x.better ? 'sm' : 'ghost sm', onclick: () => pick(x.team - 1, x.id) }, x.better ? 'Swap' : 'Swap anyway'))))),
         h('div', { class: 'sheet-any' }, h('h4', {}, hints ? 'Or swap with anyone' : `Swap ${firstName(p.name)} with`),
-          others.map(({ t, j }) => [h('p', { class: 'sheet-group', style: `--tc: ${TEAM_COLORS[j % TEAM_COLORS.length]}` }, tn[j]),
+          others.flatMap(({ t, j }) => [h('p', { class: 'sheet-group', style: `--tc: ${TEAM_COLORS[j % TEAM_COLORS.length]}` }, tn[j]),
             h('div', { class: 'sheet-chips' }, t.players.map(x => h('button', { type: 'button', class: 'chip-btn', onclick: () => pick(j, x.id) }, x.name)))])));
       document.documentElement.classList.add('sheet-open');
       sheetSlot.replaceChildren(h('div', { class: 'sheet-backdrop', 'aria-hidden': 'true', onclick: close }), sheet);
