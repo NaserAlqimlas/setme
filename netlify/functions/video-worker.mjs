@@ -59,7 +59,7 @@ async function reelUpdate(u) {
   if (!patch) return json({ ignored: true });
   const [now] = await rest(`highlight_reels?id=eq.${enc(reel.id)}`, { method: 'PATCH', headers: { prefer: 'return=representation' }, body: JSON.stringify(patch) });
   if (now.status === 'done') {
-    const older = await rest(`highlight_reels?session_id=eq.${reel.session_id}&game_id=${reel.game_id ? `eq.${reel.game_id}` : 'is.null'}&id=neq.${enc(reel.id)}${reel.kind ? `&kind=eq.${reel.kind}` : ''}&select=id,file_key`);
+    const older = await rest(`highlight_reels?session_id=eq.${reel.session_id}&game_id=${reel.game_id ? `eq.${reel.game_id}` : 'is.null'}&id=neq.${enc(reel.id)}${reel.kind ? `&kind=eq.${reel.kind}` : ''}${reel.player_id != null ? `&player_id=eq.${reel.player_id}` : ''}&select=id,file_key`);
     const bucket = r2();
     for (const o of older) {
       if (o.file_key && bucket) await bucket.remove(o.file_key).catch(() => {});
