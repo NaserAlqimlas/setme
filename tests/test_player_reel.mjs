@@ -28,3 +28,13 @@ test('a player reel can keep only some actions', () => {
   assert.deepEqual(playerClips(games, jobs, rallies, touches, 7, ['serve']).map(c => c.label), ['Serve · Error', 'Serve · Ace']);
   assert.deepEqual(playerClips(games, jobs, rallies, touches, 9), []);
 });
+
+test('a player reel grouped by action: serves first, each action on its own', () => {
+  const clips = playerClips(games, jobs, rallies, touches, 7, null, true);
+  assert.deepEqual(clips.map(c => [c.action, c.n, c.start, c.label]), [
+    ['serve', 1, 0, 'Serve · Error'],
+    ['serve', 2, 46, 'Serve · Ace'],
+    ['pass', 1, 96, 'Pass · Good'],
+    ['attack', 1, 100, 'Attack · Kill'],
+  ]);
+});

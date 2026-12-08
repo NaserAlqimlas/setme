@@ -153,22 +153,25 @@ export function doneEmail({ status, label, rallies, error, link }) {
 // and runs PLAYER_AFTER after it; clips that overlap (or nearly) become one. In the order played.
 // games: [{ id, created_at, video_ref }], jobs: Map video_ref -> job, rallies: [{ id, game_id }],
 // touches: [{ rally_id, seq, player_id, action, grade, video_t }], actions: the actions to keep (null: all).
+// byAction: grouped by action (serves, then passes… as in ACTIONS), each group in the order played; a clip then holds
+// one action only, so a pass and the attack after it are two clips. Each clip says its action (the first one's).
+const rank = a => { const i = Object.keys(ACTIONS).indexOf(a); return i < 0 ? 99 : i; };
 export const PLAYER_BEFORE = 4, PLAYER_AFTER = 2, PLAYER_JOIN = 0.5;
-export function playerClips(games, jobs, rallies, touches, player, actions = null) {
+export function playerClips(games, jobs, rallies, touches, player, actions = null, byAction = false) {
   const order = [...games].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || a.id - b.id);
   const n = new Map(order.map((g, i) => [g.id, i + 1]));
   const ok = new Set(order.filter(g => { const j = jobs.get(g.video_ref); return j?.status === 'done' && j.viewing_key; }).map(g => g.id));
   const gameOf = new Map(rallies.map(r => [r.id, r.game_id]));
   const mine = touches
     .filter(t => t.player_id === player && t.video_t != null && ok.has(gameOf.get(t.rally_id)) && (!actions || actions.includes(t.action)))
-    .map(t => ({ id: `${t.rally_id}:${t.seq}`, game: gameOf.get(t.rally_id), n: n.get(gameOf.get(t.rally_id)), t: Number(t.video_t),
+    .map(t => ({ id: `${t.rally_id}:${t.seq}`, game: gameOf.get(t.rally_id), n: n.get(gameOf.get(t.rally_id)), t: Number(t.video_t), action: t.action,
       label: `${ACTIONS[t.action]?.label ?? t.action} · ${gradeLabel(t.action, t.grade)}` }))
-    .sort((a, b) => a.n - b.n || a.t - b.t);
+    .sort((a, b) => (byAction ? rank(a.action) - rank(b.action) : 0) || a.n - b.n || a.t - b.t);
   const clips = [];
   for (const x of mine) {
     const start = Math.max(0, x.t - PLAYER_BEFORE), end = x.t + PLAYER_AFTER, last = clips.at(-1);
-    if (last && last.game === x.game && start <= last.end + PLAYER_JOIN) { last.end = Math.max(last.end, end); last.label += `, ${x.label}`; }
-    else clips.push({ id: x.id, game: x.game, n: x.n, start: Math.round(start * 100) / 100, end, label: x.label });
+    if (last && last.game === x.game && start <= last.end + PLAYER_JOIN && start >= last.start && (!byAction || last.action === x.action)) { last.end = Math.max(last.end, end); last.label += `, ${x.label}`; }
+    else clips.push({ id: x.id, game: x.game, n: x.n, action: x.action, start: Math.round(start * 100) / 100, end, label: x.label });
   }
   return clips.map(c => ({ ...c, end: Math.round(c.end * 100) / 100 }));
 }

@@ -1186,3 +1186,4 @@ th.rank, td.rank { width: 2.5rem; color: var(--muted); font-variant-numeric: tab
   .scroll:has(> table > thead) { padding-top: 0; }
   .scroll > table > thead th, .table-wrap > table > thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); }
 }
+.reel-list li.reel-group { padding: 12px 6px 4px; font: 700 1.05rem/1.1 var(--display); color: var(--fg); border-top: 1px solid var(--line); }
