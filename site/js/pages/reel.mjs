@@ -21,11 +21,12 @@ export async function reelPage(session, game, kind = 'highlight', player = null)
   try { d = await callFn('highlights', { action: 'reel', session, ...ask }); }
   catch (e) { return h('div', {}, back(), h('p', { class: 'warn' }, e.message)); }
   const word = isPlayer ? 'clips' : kind === 'blooper' ? 'bloopers' : 'highlights';
-  const title = isPlayer ? (d.name ? `${d.name}'s reel` : 'Player reel') : d.game_n ? `Game ${d.game_n} ${word}` : word[0].toUpperCase() + word.slice(1);
+  const mineOnly = isPlayer && me.role !== 'super' && me.role !== 'organizer';
+  const title = isPlayer ? (mineOnly ? 'My reel' : d.name ? `${d.name}'s reel` : 'Player reel') : d.game_n ? `Game ${d.game_n} ${word}` : word[0].toUpperCase() + word.slice(1);
   const head = pageHead(title, dayTitle(d.played_on));
-  const pick = isPlayer ? playerPicker(session, d) : null;
+  const pick = isPlayer ? playerPicker(session, d, mineOnly) : null;
   if (!d.clips.length) return h('div', {}, back(), head, pick, h('div', { class: 'card empty' },
-    isPlayer ? (!d.players.length ? 'No tagged touches with video from this day yet. Tag a game that has an uploaded video on Scores first.'
+    isPlayer ? (!d.players.length ? (mineOnly ? 'None of your touches from this day are tagged on a game with video yet.' : 'No tagged touches with video from this day yet. Tag a game that has an uploaded video on Scores first.')
       : d.player == null ? 'Pick a player to see every touch they were tagged with.' : 'None of their touches are in the actions picked.')
       : me.role === 'super' ? `No ${word} yet. Open a game on Games and mark them under its video.` : `No ${word} from this day yet.`));
 
@@ -86,7 +87,8 @@ const back = () => h('p', {}, h('a', { href: '#games' }, '← Games'));
 function paintFile(box, file, { session, ask, word, clips }) {
   const opts = { session, ask, word, clips };
   clearTimeout(poll);
-  const sup = me.role === 'super';
+  // The super makes files; on a player reel, a player or rater makes their own (the server allows nothing else).
+  const sup = me.role === 'super' || (ask?.kind === 'player' && me.role !== 'organizer');
   const make = async btn => {
     btn.disabled = true; btn.textContent = 'Starting…';
     try { paintFile(box, (await callFn('highlights', { action: 'make', session, ...ask })).file, opts); }
@@ -113,7 +115,7 @@ function paintFile(box, file, { session, ask, word, clips }) {
 
 
 // Player reels: whose reel, and which of their actions. Picking a player goes to their address, so it can be shared.
-function playerPicker(session, d) {
+function playerPicker(session, d, mineOnly) {
   const sel = h('select', { 'aria-label': 'Player' }, h('option', { value: '' }, 'Choose a player'),
     d.players.map(p => h('option', { value: p.id, selected: p.id === d.player }, `${p.name} (${p.touches})`)));
   sel.onchange = () => { location.hash = sel.value ? `#player-reel/${session}/${sel.value}` : `#player-reel/${session}`; };
@@ -128,8 +130,8 @@ function playerPicker(session, d) {
     render();
   } }, label);
   return h('div', { class: 'card' },
-    h('label', { class: 'field' }, h('span', {}, 'Player'), sel),
-    d.players.length > 0 && h('div', { class: 'field', style: 'margin-top:10px' }, h('span', {}, 'Actions'),
+    !mineOnly && h('label', { class: 'field' }, h('span', {}, 'Player'), sel),
+    d.players.length > 0 && h('div', { class: 'field', style: mineOnly ? null : 'margin-top:10px' }, h('span', {}, 'Actions'),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, chip(null, 'All'), Object.entries(ACTIONS).map(([a, x]) => chip(a, x.label)))),
-    h('p', { class: 'muted small', style: 'margin:10px 0 0' }, 'Every touch they were tagged with on this day, from a few seconds before to just after. Only games with an uploaded video.'));
+    h('p', { class: 'muted small', style: 'margin:10px 0 0' }, `Every touch ${mineOnly ? 'you were' : 'they were'} tagged with on this day, from a few seconds before to just after. Only games with an uploaded video.`));
 }

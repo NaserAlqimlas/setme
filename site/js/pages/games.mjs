@@ -118,14 +118,17 @@ function toTagCard(days) {
   return card;
 }
 
-// Organizers and the super: a day with a tagged game that has video can make player reels.
-const playerReels = d => (me.role === 'super' || me.role === 'organizer') && d.games.some(g => g.tagged && g.video);
+// A day with a tagged game that has video can have player reels. Organizers and the super: anyone's.
+// Players and raters: only their own reel, from the games they played in.
+const staff = () => me.role === 'super' || me.role === 'organizer';
+const playerReels = d => staff() ? d.games.some(g => g.tagged && g.video) : me.player_id != null && d.games.some(g => g.tagged && g.video && g.mine);
+const playerReelHref = d => staff() ? `#player-reel/${d.session_id}` : `#player-reel/${d.session_id}/${me.player_id}`;
 function dayCard(d, open, highlights = 0, bloopers = 0) {
   return h('div', { class: 'card' }, h('div', { class: 'gd-dayhead' }, h('h3', {}, dayTitle(d.played_on)),
       (highlights > 0 || bloopers > 0 || playerReels(d)) && h('span', { class: 'gd-reels' },
         highlights > 0 && h('a', { class: 'chip plain gd-reel', href: `#reel/${d.session_id}` }, `★ Highlights (${highlights})`),
         bloopers > 0 && h('a', { class: 'chip plain gd-reel', href: `#bloopers/${d.session_id}` }, `🙈 Bloopers (${bloopers})`),
-        playerReels(d) && h('a', { class: 'chip plain gd-reel', href: `#player-reel/${d.session_id}`, title: 'Every touch one player was tagged with, as a reel to watch or download' }, '🎬 Player reel'))),
+        playerReels(d) && h('a', { class: 'chip plain gd-reel', href: playerReelHref(d), title: staff() ? 'Every touch one player was tagged with, as a reel to watch or download' : 'Every touch you were tagged with, as a reel to watch or download' }, staff() ? '🎬 Player reel' : '🎬 My reel'))),
     h('ul', { class: 'gd-games' }, d.games.map(g => {
       const res = g.mine && g.a.score != null && g.b.score != null && (g[g.mine].score > g[g.mine === 'a' ? 'b' : 'a'].score ? 'Won' : g[g.mine].score < g[g.mine === 'a' ? 'b' : 'a'].score ? 'Lost' : 'Tied');
       return h('li', {}, h('button', { type: 'button', class: 'gd-game', onclick: () => open(g.id) },
