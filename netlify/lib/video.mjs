@@ -1,5 +1,6 @@
 // Game videos: the rules the video functions share, kept apart from the network so they can be tested.
 // See supabase/video.sql for the job record and vision/architecture.md for the whole pipeline.
+import { ACTIONS, gradeLabel } from '../../site/js/stats.mjs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export const MAX_BYTES = 4 * 1024 ** 3;          // about 45 minutes of iPhone 1080p
@@ -145,4 +146,29 @@ export function doneEmail({ status, label, rallies, error, link }) {
       'Everyone in the club can watch it now on Games, once its game day is shown to players.']
     : [`${label} couldn't be analysed: ${error}`, 'You can try again from the game\'s tag screen. The upload is kept for 7 days.'];
   return { subject, text: [...lines, '', link, '', 'SetMe'].join('\n') };
+}
+
+// A player reel (Games → Player reel): a few seconds around each touch the player was tagged with, from games with a
+// finished viewing copy. Touches are tagged a moment late, so each clip starts PLAYER_BEFORE seconds before the tag
+// and runs PLAYER_AFTER after it; clips that overlap (or nearly) become one. In the order played.
+// games: [{ id, created_at, video_ref }], jobs: Map video_ref -> job, rallies: [{ id, game_id }],
+// touches: [{ rally_id, seq, player_id, action, grade, video_t }], actions: the actions to keep (null: all).
+export const PLAYER_BEFORE = 4, PLAYER_AFTER = 2, PLAYER_JOIN = 0.5;
+export function playerClips(games, jobs, rallies, touches, player, actions = null) {
+  const order = [...games].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || a.id - b.id);
+  const n = new Map(order.map((g, i) => [g.id, i + 1]));
+  const ok = new Set(order.filter(g => { const j = jobs.get(g.video_ref); return j?.status === 'done' && j.viewing_key; }).map(g => g.id));
+  const gameOf = new Map(rallies.map(r => [r.id, r.game_id]));
+  const mine = touches
+    .filter(t => t.player_id === player && t.video_t != null && ok.has(gameOf.get(t.rally_id)) && (!actions || actions.includes(t.action)))
+    .map(t => ({ id: `${t.rally_id}:${t.seq}`, game: gameOf.get(t.rally_id), n: n.get(gameOf.get(t.rally_id)), t: Number(t.video_t),
+      label: `${ACTIONS[t.action]?.label ?? t.action} · ${gradeLabel(t.action, t.grade)}` }))
+    .sort((a, b) => a.n - b.n || a.t - b.t);
+  const clips = [];
+  for (const x of mine) {
+    const start = Math.max(0, x.t - PLAYER_BEFORE), end = x.t + PLAYER_AFTER, last = clips.at(-1);
+    if (last && last.game === x.game && start <= last.end + PLAYER_JOIN) { last.end = Math.max(last.end, end); last.label += `, ${x.label}`; }
+    else clips.push({ id: x.id, game: x.game, n: x.n, start: Math.round(start * 100) / 100, end, label: x.label });
+  }
+  return clips.map(c => ({ ...c, end: Math.round(c.end * 100) / 100 }));
 }

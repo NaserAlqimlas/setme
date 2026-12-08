@@ -118,11 +118,14 @@ function toTagCard(days) {
   return card;
 }
 
+// Organizers and the super: a day with a tagged game that has video can make player reels.
+const playerReels = d => (me.role === 'super' || me.role === 'organizer') && d.games.some(g => g.tagged && g.video);
 function dayCard(d, open, highlights = 0, bloopers = 0) {
   return h('div', { class: 'card' }, h('div', { class: 'gd-dayhead' }, h('h3', {}, dayTitle(d.played_on)),
-      (highlights > 0 || bloopers > 0) && h('span', { class: 'gd-reels' },
+      (highlights > 0 || bloopers > 0 || playerReels(d)) && h('span', { class: 'gd-reels' },
         highlights > 0 && h('a', { class: 'chip plain gd-reel', href: `#reel/${d.session_id}` }, `★ Highlights (${highlights})`),
-        bloopers > 0 && h('a', { class: 'chip plain gd-reel', href: `#bloopers/${d.session_id}` }, `🙈 Bloopers (${bloopers})`))),
+        bloopers > 0 && h('a', { class: 'chip plain gd-reel', href: `#bloopers/${d.session_id}` }, `🙈 Bloopers (${bloopers})`),
+        playerReels(d) && h('a', { class: 'chip plain gd-reel', href: `#player-reel/${d.session_id}`, title: 'Every touch one player was tagged with, as a reel to watch or download' }, '🎬 Player reel'))),
     h('ul', { class: 'gd-games' }, d.games.map(g => {
       const res = g.mine && g.a.score != null && g.b.score != null && (g[g.mine].score > g[g.mine === 'a' ? 'b' : 'a'].score ? 'Won' : g[g.mine].score < g[g.mine === 'a' ? 'b' : 'a'].score ? 'Lost' : 'Tied');
       return h('li', {}, h('button', { type: 'button', class: 'gd-game', onclick: () => open(g.id) },
