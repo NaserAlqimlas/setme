@@ -2,21 +2,22 @@
 // (#bloopers/...): the highlights (or bloopers) marked on Games, played back to back from each game's video. Every player can watch the day's reel once the day is published
 // (netlify/functions/highlights.mjs). The reel can be made into one video file to download: the super makes it,
 // anyone watching downloads it once it's ready.
-import { callFn, fill, h, me, pageHead, render, toast, withSpinner } from '../ui.mjs';
+import { callFn, fill, h, me, pageHead, render, seg, toast, withSpinner } from '../ui.mjs';
 import { ACTIONS } from '../stats.mjs';
 import { playAt } from '../rallytimes.mjs';
 import { dayTitle } from './teams.mjs';
 
 const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 let poll = null;
+const plural = w => /s$/.test(w) ? `${w}es` : `${w}s`;   // Pass -> Passes, Serve -> Serves
 // Player reels: which actions to show (null: all); kept while the app is open.
-let playerActions = null;
+let playerActions = null, playerOrder = 'played';   // order: as played, or grouped by action
 
 // kind 'player' (#player-reel/<session>[/<player>]): every tagged touch of one player that day, a few seconds each.
 export async function reelPage(session, game, kind = 'highlight', player = null) {
   clearTimeout(poll);
   const isPlayer = kind === 'player';
-  const ask = isPlayer ? { kind, player, actions: playerActions } : { game, kind };
+  const ask = isPlayer ? { kind, player, actions: playerActions, order: playerOrder } : { game, kind };
   let d;
   try { d = await callFn('highlights', { action: 'reel', session, ...ask }); }
   catch (e) { return h('div', {}, back(), h('p', { class: 'warn' }, e.message)); }
@@ -56,8 +57,11 @@ export async function reelPage(session, game, kind = 'highlight', player = null)
     fill(now, c ? h('span', {}, h('b', {}, `${at + 1} of ${clips.length}`), ` · Game ${c.n} at ${clock(c.start)}`, c.label && ` · ${c.label}`)
       : at >= clips.length ? h('span', {}, h('b', {}, 'That\'s the reel.'), ' ', h('button', { class: 'ghost sm', onclick: () => go(0) }, '↺ Play again'))
         : h('span', { class: 'muted' }, `${clips.length} ${clips.length === 1 ? word.replace(/s$/, '') : word}`));
-    fill(list, clips.map((c, i) => h('li', { class: i === at ? 'on' : null },
-      h('button', { type: 'button', onclick: () => go(i) }, h('span', { class: 'muted small' }, `Game ${c.n}`), ` ${clock(c.start)}`, c.label && h('span', { class: 'muted small' }, ` · ${c.label}`)))));
+    // Grouped by action: a heading over each action's clips.
+    const group = i => isPlayer && playerOrder === 'action' && clips[i].action !== clips[i - 1]?.action
+      && h('li', { class: 'reel-group', 'aria-hidden': 'true' }, `${plural(ACTIONS[clips[i].action]?.label ?? 'Other')} (${clips.filter(c => c.action === clips[i].action).length})`);
+    fill(list, clips.flatMap((c, i) => [group(i), h('li', { class: i === at ? 'on' : null },
+      h('button', { type: 'button', onclick: () => go(i) }, h('span', { class: 'muted small' }, `Game ${c.n}`), ` ${clock(c.start)}`, c.label && h('span', { class: 'muted small' }, ` · ${c.label}`)))]));
   };
   paint();
   // The first clip is ready on screen (its first frame), so the reel starts at once when Play is tapped.
@@ -131,7 +135,9 @@ function playerPicker(session, d, mineOnly) {
   } }, label);
   return h('div', { class: 'card' },
     !mineOnly && h('label', { class: 'field' }, h('span', {}, 'Player'), sel),
-    d.players.length > 0 && h('div', { class: 'field', style: mineOnly ? null : 'margin-top:10px' }, h('span', {}, 'Actions'),
+    d.players.length > 0 && h('div', { class: 'field', style: mineOnly ? null : 'margin-top:10px' }, h('span', {}, 'Order'),
+      seg([['played', 'As played'], ['action', 'By action']], playerOrder, v => { playerOrder = v; render(); }, 'Order')),
+    d.players.length > 0 && h('div', { class: 'field', style: 'margin-top:10px' }, h('span', {}, 'Actions'),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, chip(null, 'All'), Object.entries(ACTIONS).map(([a, x]) => chip(a, x.label)))),
     h('p', { class: 'muted small', style: 'margin:10px 0 0' }, `Every touch ${mineOnly ? 'you were' : 'they were'} tagged with on this day, from a few seconds before to just after. Only games with an uploaded video.`));
 }

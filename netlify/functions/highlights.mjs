@@ -9,7 +9,7 @@
 //   { action: 'make', session, game?, kind? } -> { file }   has the worker cut the clips and join them into one video file
 // Player reels, kind: 'player' (player_reels.sql). Organizers and the super: anyone's. Players and raters: only their
 // own, on published game days. Making the file: the super, or a player or rater for their own reel.
-//   { action: 'reel', session, kind: 'player', player?, actions? } -> { played_on, players: [{ id, name, touches }],
+//   { action: 'reel', session, kind: 'player', player?, actions?, order?: 'played' | 'action' } -> { played_on, players: [{ id, name, touches }],
 //        player, name, clips, videos, file }   every tagged touch of one player that day, a few seconds each
 //   { action: 'make', session, kind: 'player', player, actions? } -> { file }
 // The worker reports back to video-worker (with { reel }), which saves the result.
@@ -43,7 +43,7 @@ async function load(me, sessionId, gameId, kind) {
 
 // A game day's tagged touches with video, for a player reel: who has some (for the picker), and one player's clips.
 const NO_PLAYER_REELS = 'Player reels need the database upgrade first: run supabase/player_reels.sql in the Supabase SQL Editor.';
-async function loadPlayer(me, sessionId, playerId, actions) {
+async function loadPlayer(me, sessionId, playerId, actions, byAction = false) {
   const staff = me.role === 'super' || me.role === 'organizer';
   if (!staff && !shownOnly(me)) return { error: 'Sign in first', status: 403 };
   if (!staff && me.player_id == null) return { error: 'Your account isn\'t linked to a player yet, so there\'s no reel of you. Ask an organizer.', status: 403 };
@@ -73,7 +73,7 @@ async function loadPlayer(me, sessionId, playerId, actions) {
   const players = names.map(p => ({ id: p.id, name: p.name, touches: count.get(p.id) })).filter(p => staff || p.id === me.player_id)
     .sort((a, b) => b.touches - a.touches || a.name.localeCompare(b.name));
   const player = playerId != null && count.has(Number(playerId)) ? Number(playerId) : null;
-  const clips = player == null ? [] : playerClips(games, job, rallies, touches, player, keep);
+  const clips = player == null ? [] : playerClips(games, job, rallies, touches, player, keep, byAction);
   return { session, games, job, clips, players, player, name: names.find(p => p.id === player)?.name ?? null };
 }
 const latestPlayerReel = (session, player) =>
@@ -128,7 +128,7 @@ export default async (req) => {
 
   try {
     if (body.kind === 'player') {
-      const d = await loadPlayer(me, body.session, body.player ?? null, body.actions);
+      const d = await loadPlayer(me, body.session, body.player ?? null, body.actions, body.order === 'action');
       if (d.error) return json({ error: d.error }, d.status);
       if (!bucket && d.clips.length) return json({ error: NOT_SET_UP }, 503);
       const name = `SetMe ${d.name ?? 'player'} ${d.session.played_on}.mp4`;
