@@ -7,14 +7,15 @@
 //      reel's video file if one was made (current: it still matches the highlights; url: a download link).
 // Super only:
 //   { action: 'make', session, game?, kind? } -> { file }   has the worker cut the clips and join them into one video file
-// Player reels (organizers and the super; making the file: the super), kind: 'player' (player_reels.sql):
+// Player reels, kind: 'player' (player_reels.sql). Organizers and the super: anyone's. Players and raters: only their
+// own, on published game days. Making the file: the super, or a player or rater for their own reel.
 //   { action: 'reel', session, kind: 'player', player?, actions? } -> { played_on, players: [{ id, name, touches }],
 //        player, name, clips, videos, file }   every tagged touch of one player that day, a few seconds each
 //   { action: 'make', session, kind: 'player', player, actions? } -> { file }
 // The worker reports back to video-worker (with { reel }), which saves the result.
 import { caller, json, rest } from '../lib/supabase.mjs';
 import { r2 } from '../lib/r2.mjs';
-import { canSeeDay, KINDS, LINK_SECONDS, playerClips, reelClips, reelKey, sameClips, sign } from '../lib/video.mjs';
+import { canSeeDay, shownOnly, KINDS, LINK_SECONDS, playerClips, reelClips, reelKey, sameClips, sign } from '../lib/video.mjs';
 import { ACTIONS } from '../../site/js/stats.mjs';
 
 const enc = encodeURIComponent;
@@ -43,9 +44,13 @@ async function load(me, sessionId, gameId, kind) {
 // A game day's tagged touches with video, for a player reel: who has some (for the picker), and one player's clips.
 const NO_PLAYER_REELS = 'Player reels need the database upgrade first: run supabase/player_reels.sql in the Supabase SQL Editor.';
 async function loadPlayer(me, sessionId, playerId, actions) {
-  if (me.role !== 'super' && me.role !== 'organizer') return { error: 'Player reels are for organizers', status: 403 };
+  const staff = me.role === 'super' || me.role === 'organizer';
+  if (!staff && !shownOnly(me)) return { error: 'Sign in first', status: 403 };
+  if (!staff && me.player_id == null) return { error: 'Your account isn\'t linked to a player yet, so there\'s no reel of you. Ask an organizer.', status: 403 };
   const [session] = await rest(`sessions?id=eq.${Number(sessionId)}&select=id,played_on,published`);
   if (!session) return { error: 'That game day is gone', status: 404 };
+  if (!canSeeDay(me, session)) return { error: 'That game day isn\'t published yet', status: 403 };
+  if (!staff) playerId = me.player_id;   // only themselves, whatever was asked for
   const games = await rest(`games?session_id=eq.${session.id}&select=id,created_at,video_kind,video_ref&order=created_at`);
   const refs = games.filter(g => g.video_kind === 'upload' && g.video_ref).map(g => g.video_ref);
   const jobs = refs.length ? await rest(`video_jobs?id=in.(${refs.map(enc).join(',')})&select=id,status,viewing_key`) : [];
@@ -65,7 +70,8 @@ async function loadPlayer(me, sessionId, playerId, actions) {
     if (n) count.set(id, touches.filter(t => t.player_id === id && t.video_t != null).length);
   }
   const names = count.size ? await rest(`players?id=in.(${[...count.keys()].join(',')})&select=id,name`) : [];
-  const players = names.map(p => ({ id: p.id, name: p.name, touches: count.get(p.id) })).sort((a, b) => b.touches - a.touches || a.name.localeCompare(b.name));
+  const players = names.map(p => ({ id: p.id, name: p.name, touches: count.get(p.id) })).filter(p => staff || p.id === me.player_id)
+    .sort((a, b) => b.touches - a.touches || a.name.localeCompare(b.name));
   const player = playerId != null && count.has(Number(playerId)) ? Number(playerId) : null;
   const clips = player == null ? [] : playerClips(games, job, rallies, touches, player, keep);
   return { session, games, job, clips, players, player, name: names.find(p => p.id === player)?.name ?? null };
@@ -132,7 +138,7 @@ export default async (req) => {
           videos: videoLinks(d, bucket), file: fileOf(reel, d.clips, bucket, name) });
       }
       if (body.action === 'make') {
-        if (me.role !== 'super') return json({ error: 'Only the super makes video files' }, 403);
+        if (me.role === 'organizer') return json({ error: 'Only the super makes video files' }, 403);
         if (!bucket || !process.env.MODAL_VIDEO_URL || !process.env.VIDEO_WORKER_SECRET) return json({ error: NOT_SET_UP }, 503);
         if (d.player == null) return json({ error: 'Pick a player first' }, 400);
         if (!d.clips.length) return json({ error: 'That player has no tagged touches with video here' }, 400);
