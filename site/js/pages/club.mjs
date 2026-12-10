@@ -1,7 +1,7 @@
-import { ask, avatar, callFn, canProfile, datePicker, fmt, LABEL, forPlayer, h, me, missing, needsUpgrade, pageHead, profileLink, q, render, sb, SHORT, stacked, TEAM_COLORS, toast, today, toggle } from '../ui.mjs';
+import { ask, avatar, callFn, canProfile, datePicker, fill, fmt, LABEL, forPlayer, h, me, missing, needsUpgrade, pageHead, profileLink, q, render, sb, seg, SHORT, stacked, TEAM_COLORS, toast, today, toggle } from '../ui.mjs';
 import { combineRatings, RATED, SKILLS, teamNames, weightedTotal } from '../teams.mjs';
 import { analyze, playerStats, resultAdjustments, scoreText } from '../scores.mjs';
-import { gameTallies, metrics, score, tallyFromCounts } from '../stats.mjs';
+import { dayTallies, gameTallies, metrics, score, tallyFromCounts } from '../stats.mjs';
 import { attendance, record } from '../club.mjs';
 import { courtShare, dayTitle, setterBadge } from './teams.mjs';
 import { pct, plusPts, withEarlier } from './scores.mjs';
@@ -292,17 +292,34 @@ async function ownStatsCard(pending) {
   catch { return h('div', { class: 'card' }, h('h3', {}, 'Your match stats'), h('p', { class: 'muted' }, 'Your match stats couldn\'t load right now. Try again later.')); }
   if (!res?.linked || !res.total || !res.games?.length) return null;
   const m = metrics(tallyFromCounts([res.total]).get(res.total.player_id));
-  const games = gameTallies(res.touches ?? [], res.games);
-  const first = games.slice(0, 5), rest = games.slice(5);
-  const row = g => h('li', {}, h('b', {}, g.played_on ? dayTitle(g.played_on) : 'Game'),
+  const games = gameTallies(res.touches ?? [], res.games), days = dayTallies(res.touches ?? [], res.games);
+  const gameRow = g => h('li', {}, h('b', {}, g.played_on ? dayTitle(g.played_on) : 'Game'),
     g.mine != null && g.theirs != null && h('span', { class: 'muted small' }, ` · ${g.mine > g.theirs ? 'Won' : g.mine < g.theirs ? 'Lost' : 'Tied'} ${g.mine}–${g.theirs}`),
     h('div', { class: 'small' }, gameLine(g.tally.counts)));
+  // A whole game day: the games they played that day, added together.
+  const dayRow = d => {
+    const t = d.tally, eff = t.counts.attack ? metrics(t).attackEff : null;
+    return h('li', {}, h('b', {}, d.played_on ? dayTitle(d.played_on) : 'Game day'),
+      h('span', { class: 'muted small' }, ` · ${[plural(d.games, 'game'), d.wins && `won ${d.wins}`, d.losses && `lost ${d.losses}`].filter(Boolean).join(', ')}`),
+      h('div', { class: 'small' }, gameLine(t.counts)),
+      eff != null && Object.values(t.counts.attack).reduce((a, b) => a + b, 0) >= 3 && h('div', { class: 'muted small' }, `Attack efficiency ${num2(eff)}`));
+  };
+  const list = h('div'), heading = h('h4', {});
+  const draw = () => {
+    heading.textContent = ownStatsBy === 'day' ? 'Day by day' : 'Game by game';
+    const [items, row, word] = ownStatsBy === 'day' ? [days, dayRow, 'earlier game day'] : [games, gameRow, 'earlier game'];
+    const first = items.slice(0, 5), rest = items.slice(5);
+    fill(list, h('ul', { class: 'own-games' }, first.map(row)),
+      rest.length > 0 && h('details', {}, h('summary', { class: 'small' }, plural(rest.length, word)), h('ul', { class: 'own-games' }, rest.map(row))));
+  };
+  draw();
   return h('div', { class: 'card' }, h('h3', {}, 'Your match stats'),
     h('p', { class: 'muted small' }, `Official stats from ${plural(m.games, 'game')} you played in, each one watched and tagged touch by touch by a person. Only you and the organizers see these totals; each game's own stats, on Games, are seen by every player.`),
     statTiles(m, res.stats_club),
-    h('h4', {}, 'Game by game'), h('ul', { class: 'own-games' }, first.map(row)),
-    ...(rest.length ? [h('details', {}, h('summary', { class: 'small' }, `${plural(rest.length, 'earlier game')}`), h('ul', { class: 'own-games' }, rest.map(row)))] : []));
+    h('div', { class: 'own-by' }, heading, seg([['day', 'By day'], ['game', 'By game']], ownStatsBy, v => { ownStatsBy = v; draw(); }, 'Show stats')),
+    list);
 }
+let ownStatsBy = 'day';   // Your match stats: each game day added up, or each game
 
 // What to work on: one strength and up to two things to work on, from your match stats against the club average and
 // from your ratings (focus.mjs). Your own profile only. Hidden until there's a tagged game or a rating to go on.
