@@ -482,6 +482,25 @@ export function gameTallies(touches, games) {
   });
 }
 
+// A player's own stats per game day (their profile's By day): every tagged game they played that day added together.
+// games: [{ id, played_on, mine, theirs }] newest first (my-stats), touches: [{ game_id, action, grade }].
+// -> [{ played_on, games, wins, losses, tally }] newest first; wins and losses count only games with a score.
+export function dayTallies(touches, games) {
+  const days = new Map();
+  for (const g of games) {
+    const key = g.played_on ?? '';
+    if (!days.has(key)) days.set(key, { played_on: g.played_on ?? null, ids: new Set(), wins: 0, losses: 0 });
+    const d = days.get(key);
+    d.ids.add(g.id);
+    if (g.mine != null && g.theirs != null) { if (g.mine > g.theirs) d.wins++; else if (g.mine < g.theirs) d.losses++; }
+  }
+  return [...days.values()].map(({ ids, ...d }) => {
+    const row = { player_id: 0, games: ids.size };
+    for (const t of touches) if (ids.has(t.game_id)) { const k = `${t.action}_${t.grade}`; row[k] = (row[k] ?? 0) + 1; }
+    return { ...d, games: ids.size, tally: tallyFromCounts([row]).get(0) };
+  }).sort((a, b) => String(b.played_on ?? '').localeCompare(String(a.played_on ?? '')));
+}
+
 // The same from games in memory, as the views would count them. docs: [{ game, rallies }]. A game counts as played
 // when the player was in its lineup and the game has at least one finished rally.
 export function tally(docs) {
