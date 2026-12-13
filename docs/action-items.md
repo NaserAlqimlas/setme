@@ -38,6 +38,18 @@ the date and what was learned next to each. Started 13 December 2026.
 - [ ] Terms, privacy and consent for uploaded video and for training on corrections.
 - [ ] Later, after a pilot pays: self-serve club sign-up, billing.
 
+## What each user gets (see multi-club.md, modules and presets)
+
+- [ ] Split the app into modules: roster, game days, team building, scores, video and stats, reels, development.
+- [ ] `clubs.type` and `clubs.modules`; each page in `PAGES` names its module; functions check the module too.
+- [ ] Setup question "What are you using SetMe for?" picks a preset; club settings to change it.
+- [ ] Presets first for pickup group (everything) and coach (roster, video and stats, reels, development).
+- [ ] A home screen per type and role: organizer, coach, player.
+- [ ] Words per club type (game day, session or match; group, squad or team).
+- [ ] Later: club/team and solo player presets; a personal Me area across clubs.
+- [ ] Later, for coaches: practice vs match videos, shared notes and goals, progress over weeks, send a player
+      their reel, several teams under one coach.
+
 ## Brand
 
 - [ ] New logo for the new design language (1980s Olympic poster, indoor volleyball): replace the ball mark in

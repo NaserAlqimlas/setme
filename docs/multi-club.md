@@ -110,9 +110,57 @@ These matter as soon as a paying club does, multi-club or not:
 - **Terms, privacy and consent**: what a club agrees to when it uploads video of people (possibly children), how
   long it's kept, and whether corrections may train the models.
 
+## What each club gets: modules, presets and homes
+
+Clubs use SetMe for different things: a pickup group runs game days, a coach reviews video, a player wants their own
+touches. A coach never wants the playing list or team building. So SetMe is split into **modules** a club switches
+on, with **presets by club type**, and each person's screens shaped by their role in that club. One app, no forks.
+
+**Modules** (what exists today, grouped):
+
+| Module | Pages and features |
+|---|---|
+| Roster | players, aliases, plus ones |
+| Game days | sign-ups, playing list, Lineup |
+| Team building | ratings, Rate, Teams, drafts, combos |
+| Scores | games, rounds, standings, insights, attendance, season recap |
+| Video and stats | uploads, rally finding, tagging, stats, Games page |
+| Reels | highlights, bloopers, player reels |
+| Development | What to work on, private notes, a player's own rating |
+
+**Presets**, picked by one question at setup ("What are you using SetMe for?") and changeable in club settings:
+
+| Type | On | Off |
+|---|---|---|
+| Pickup group | everything | none |
+| Coach / training group | roster, video and stats, reels, development | game days, team building |
+| Club / team (league matches) | roster, scores, video and stats, reels, development | game days, team building (optional) |
+| Solo player | video and stats, reels (just them) | everything else |
+
+**A home per type and role**: the pickup organizer opens on "next game day: list, teams, scores"; a coach on "videos
+to review, players to check on, latest session's stats"; a player on "my last game: stats, reel, what to work on";
+a solo player on "upload a game, my touches".
+
+**Words per type**: a game day is a session for a coach and a match for a club; a group is a squad or team; raters
+exist only where team building is on. A label table per club type, not separate code.
+
+**People in several clubs**: a personal Me area gathers their own stats and reels from every club they're in;
+each club still sees only its own data.
+
+**Later, for coaches**: practice vs match videos with stats kept apart; notes and goals per player, shared or
+private; progress over weeks (per-day stats as a trend); send one player their reel and stats; several teams under
+one coach or club (U16, U18).
+
+**In the code**: `clubs.type` and `clubs.modules`; each entry in `PAGES` (app.js) names its module next to its roles,
+and the nav shows a page only when both match; server functions check the module as well as the role, so a module
+switched off is closed, not just hidden. Modules map onto pricing plans later.
+
+**First**: build modules and presets with the multi-club work, starting with two types, pickup group and coach,
+the two that can be tested with real people now (this club and the pilot coaches).
+
 ## Open decisions
 
 - Is the paying unit a club, or a coach with several teams? If coaches with several squads are the first buyers,
   the tenant might be an organisation with teams inside it.
 - Address: path (`/slug`) or subdomain.
-- Does the pickup product (ratings, team building) stay available to clubs, or only video stats?
+- Which club types ship first (proposed: pickup group and coach), and what a solo player account looks like.
