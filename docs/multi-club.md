@@ -1,0 +1,118 @@
+# Many clubs on one SetMe: architecture proposal
+
+December 2026. A proposal, not built. Today SetMe serves one club: one Supabase project, one site, one super.
+This is what changes so that each club gets its own SetMe, with its own players, games, videos and people, and
+no club can ever see another's.
+
+## The choice: one shared system, every row labelled with its club
+
+| | One deployment per club | **One system, club on every row (recommended)** | One database schema per club |
+|---|---|---|---|
+| How | a Supabase project + Netlify site per club, today's code as is | one database and one site; every table gets `club_id`; RLS keeps clubs apart | one Postgres schema per club in one project |
+| Isolation | total | by RLS and server checks, so a missed check leaks | strong |
+| Code changes | none | large, once | large, and Supabase's API is awkward with many schemas |
+| Running it | every SQL upgrade run N times by hand; ~$25 a month per club on Supabase | one upgrade, one deploy | one upgrade applied N times |
+| A new club | set up by hand, an hour or more | a row in `clubs`, seconds; later self-serve | a script |
+| One person in two clubs | two logins | one login, a role in each | one login |
+
+Separate deployments are fine for two or three clubs and fall over by ten, mostly because of the SQL upgrades
+(34 so far, each run by hand). Keep it as a "dedicated" option for one big customer that insists on its own
+database; the code is the same, it just has one club.
+
+## Data
+
+- **`clubs`**: id, slug (the address: `setme.club/<slug>` or `<slug>.setme.club`), name, settings (below),
+  plan and limits, created_at.
+- **`memberships`**: club_id, user_id, role (owner, organizer, rater, player), player_id. This replaces
+  `profiles.role` and `profiles.player_id`: a person can coach one club and play in another. `profiles` keeps only
+  the person (email, name).
+- **`club_id` on every club table**: players, ratings, rating_history, rating_notes, player_aliases, sessions,
+  rounds, games, game_joins, game_rotation, rallies, touches, highlights, highlight_dismissed, highlight_reels,
+  video_jobs, events, signups, drafts, email_prefs, audit_log. Rallies and touches could find their club through
+  the game, but RLS that checks a column on the row itself is simpler and much faster at scale.
+- **Rows can't cross clubs**: foreign keys include the club (`(club_id, game_id)` references
+  `games (club_id, id)`), so a touch can't point at another club's player even through a bug.
+- **Indexes lead with `club_id`** on every big table (touches, rallies, ratings, rating_history), and the stats views
+  (`player_stats`, `player_day_stats`) group by club, so one club's page never scans everyone's touches.
+
+## Roles
+
+| Today | Becomes |
+|---|---|
+| super (you) | **platform admin**: support and new clubs, not a member of every club by default. Seeing a club's data is logged in its activity log. |
+| super's powers inside the club (invites, uploads, tagging, backups, SetMe's ratings) | **club owner** |
+| organizer, rater, player | the same, per club, in `memberships` |
+
+`my_role()` becomes `my_role(club)`, and every policy reads "a member of this row's club, with a role that may".
+The SetMe stats rater account (`setme@setme.invalid`) becomes one per club.
+
+## Server functions
+
+- Every request names its club (`club` in the body, from the page's address), and `caller(req)` returns the
+  membership for that club, or refuses.
+- **The main risk.** The functions use the secret key, which skips RLS. One query without `club_id=eq.` returns
+  every club's rows. Two defences:
+  1. all reads go through a helper bound to the club (`clubRest(club)`) that adds the filter and refuses a path
+     without it; the secret key is used directly only for admin work;
+  2. a test per function that runs it against two clubs and fails if anything from the other club comes back.
+- Functions that read everything today and must read one club: `my-stats` and `club-averages` (all of
+  `player_stats`), `build-teams` (all ratings), `rate-queue`, `video-cleanup` (fine across clubs, but by club for
+  each club's retention setting).
+
+## Site
+
+- The club is in the address: `setme.club/<slug>/#games` (one certificate, simple) or `<slug>.setme.club`
+  (needs a wildcard domain on Netlify). Every Supabase query adds `.eq('club_id', club)`; RLS is the backstop.
+- After sign-in: straight to your club, or a club picker if you're in several.
+- **Club settings** replace things written into the code for one club today: name, logo and colours, the ball's
+  colour for video analysis (`detect.py` is tuned to a yellow-and-blue ball), team-builder weights (`WEIGHTS`),
+  tag window, which features are on (ratings and team building for pickup groups; video stats for coaches), and
+  how long videos are kept.
+
+## Video and storage
+
+- R2 keys gain the club: `clubs/<club>/originals/…`, `clubs/<club>/viewing/…`, `clubs/<club>/reels/…`. Deleting a
+  club deletes one prefix.
+- Jobs carry the club, so worker time and storage are counted per club (for plan limits and billing), and one
+  club uploading 30 videos can't hold up everyone else (a cap on running jobs per club).
+- Modal's spending limit stays as the overall safety net.
+
+## Email and sign-in
+
+- One Supabase Auth for everyone. An invite creates a membership in the inviting club; inviting an existing person
+  just adds the membership.
+- Emails say which club they're from; the sender stays the platform's verified domain.
+- Later: self-serve "start a club" (creates the club and makes you owner), then billing per club (Stripe).
+
+## Moving today's club over without breaking it
+
+1. Upgrade SQL: create `clubs` with today's club as club 1; add `club_id` to every table with **default 1**, then
+   backfill. Today's code keeps working untouched, because every new row lands in club 1.
+2. `memberships` filled from `profiles` (role, player_id). Policies check membership **or** the old role, so the
+   site works before and after the code changes.
+3. Ship the code that passes the club everywhere, with the two-club tests.
+4. Second upgrade: drop the defaults and the old-role fallbacks, make `club_id` not null, switch the foreign keys to
+   include the club.
+5. Make a second club (a test club) and check it sees nothing of club 1.
+
+## Running it once others depend on it
+
+These matter as soon as a paying club does, multi-club or not:
+
+- **Migrations instead of pasting SQL**: the Supabase CLI with numbered migration files, run on deploy, and a
+  staging project to try each upgrade first. The rule that the site works before the SQL runs can relax then.
+- **Backups and restore per club**: Supabase's daily backups are for the whole database; the Users page backup
+  becomes a per-club export.
+- **Limits**: Netlify functions stop at 10 seconds by default (team building uses up to 7); a rate limit per club
+  and per person on the heavier functions.
+- **Errors and uptime**: error reporting on functions and the site, and an alert when video jobs fail.
+- **Private repo**: the code is public today.
+- **Terms, privacy and consent**: what a club agrees to when it uploads video of people (possibly children), how
+  long it's kept, and whether corrections may train the models.
+
+## Open decisions
+
+- Is the paying unit a club, or a coach with several teams? If coaches with several squads are the first buyers,
+  the tenant might be an organisation with teams inside it.
+- Address: path (`/slug`) or subdomain.
+- Does the pickup product (ratings, team building) stay available to clubs, or only video stats?

@@ -26,7 +26,7 @@ test('addresses are tidied before anything is looked up', () => {
 });
 
 test('the link opens SetMe, which signs in only when Continue is tapped', () => {
-  assert.equal(linkFrom({ hashed_token: 'abc' }, 'https://setme.club', 'recovery'), 'https://setme.club/?token_hash=abc&type=recovery');
-  assert.equal(linkFrom({ properties: { hashed_token: 'x y' } }, 'https://setme.club', 'invite'), 'https://setme.club/?token_hash=x%20y&type=invite');
+  assert.equal(linkFrom({ hashed_token: 'abc' }, 'https://setme.club', 'recovery'), 'https://setme.club/app/?token_hash=abc&type=recovery');
+  assert.equal(linkFrom({ properties: { hashed_token: 'x y' } }, 'https://setme.club', 'invite'), 'https://setme.club/app/?token_hash=x%20y&type=invite');
   assert.equal(linkFrom({ action_link: 'https://supabase/verify' }, 'o', 'recovery'), 'https://supabase/verify');
 });
