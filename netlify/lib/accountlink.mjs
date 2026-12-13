@@ -6,7 +6,7 @@ import { authAdmin } from './supabase.mjs';
 // Supabase's generate_link answer -> the link to send. Older answers only have action_link.
 export function linkFrom(res, origin, type) {
   const hashed = res.hashed_token ?? res.properties?.hashed_token;
-  return hashed ? `${origin}/?token_hash=${encodeURIComponent(hashed)}&type=${type}` : (res.action_link ?? res.properties?.action_link);
+  return hashed ? `${origin}/app/?token_hash=${encodeURIComponent(hashed)}&type=${type}` : (res.action_link ?? res.properties?.action_link);
 }
 
 // type: 'invite' or 'recovery'. data: user metadata for a new invite. -> { link, userId }

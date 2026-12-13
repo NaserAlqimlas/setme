@@ -29,6 +29,6 @@ export async function tellClub({ kind, gameId, origin, skip = null }) {
     const names = teamNames((t?.teams ?? []).map(ids => (Array.isArray(ids) ? ids : []).map(id => pl.get(id)).filter(Boolean)), new Set(t?.all_game ?? []), t?.captains);
     game = { a: names[g.team_a - 1] ?? `Team ${g.team_a}`, b: names[g.team_b - 1] ?? `Team ${g.team_b}`, sa: g.score_a, sb: g.score_b };
   } catch { /* the label alone */ }
-  const msg = clubEmail({ kind, label, game, link: `${origin}/#games`, settings: `${origin}/#settings` });
+  const msg = clubEmail({ kind, label, game, link: `${origin}/app/#games`, settings: `${origin}/app/#settings` });
   return sendBatch(to.map(email => ({ to: email, ...msg })));
 }

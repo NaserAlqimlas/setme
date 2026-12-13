@@ -3,32 +3,228 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#1d3fbf">
-  <title>SetMe</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <!-- The members' app lives at /app. Anything meant for it (invite and reset links, old bookmarks like /#games,
+       sign-in redirects) is sent there before this page draws. -->
+  <script>
+    (function () {
+      var here = ['', '#how', '#today', '#who', '#join', '#top'];
+      var s = location.search, h = location.hash;
+      if (/token_hash=|[?&]type=|[?&]error/.test(s) || here.indexOf(h) < 0) location.replace('/app/' + s + h);
+    })();
+  </script>
+  <title>SetMe · Every touch from your volleyball video</title>
+  <meta name="description" content="Upload an indoor volleyball game video and get every touch back: who, what and when. Stats, highlights and player reels for coaches and players. Pilot open.">
+  <meta name="theme-color" content="#5a3428">
+  <meta property="og:title" content="SetMe · Every touch from your volleyball video">
+  <meta property="og:description" content="Upload the game. Get every touch back. Pilot open for coaches and players.">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css">
-  <!-- Theme picked in the account menu (auto = follow the device), applied before anything paints. -->
-  <script>try { const t = localStorage.getItem('setme-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/landing.css">
 </head>
-<body>
+<body id="top">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="ball" viewBox="0 0 32 32">
-      <circle cx="16" cy="16" r="14" fill="#ffc531" stroke="#1d3fbf" stroke-width="2.5"/>
-      <path d="M16 2c-2 6-1 12 4 16M30 17c-6-2-12 0-15 5M5 7c4 4 9 6 15 4" fill="none" stroke="#1d3fbf" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="16" cy="16" r="14" fill="#fabd2f" stroke="#1d2a5a" stroke-width="2.5"/>
+      <path d="M16 2c-2 6-1 12 4 16M30 17c-6-2-12 0-15 5M5 7c4 4 9 6 15 4" fill="none" stroke="#1d2a5a" stroke-width="2.2" stroke-linecap="round"/>
     </symbol>
   </svg>
-  <header class="top">
-    <a class="brand" href="#"><svg aria-hidden="true"><use href="#ball"/></svg><h1>Set<span>Me</span></h1></a>
-    <nav id="nav"></nav>
-    <div id="who"></div>
+
+  <header class="poster">
+    <nav class="bar" aria-label="Main">
+      <a class="brand" href="#top"><svg aria-hidden="true"><use href="#ball"/></svg>SetMe</a>
+      <div class="links">
+        <a href="#how">How it works</a>
+        <a href="#today">Today and next</a>
+        <a href="#who">Coaches and players</a>
+        <a class="signin" href="/app/">Sign in</a>
+      </div>
+    </nav>
+    <div class="stripe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+    <div class="hero">
+      <div class="offer">
+        <h1>Upload the game.<br><span>Get every touch back.</span></h1>
+        <p class="lede">SetMe finds each serve, receive, set and hit in your indoor volleyball video: who touched it, and when. You check it and grade it. Stats, highlights and player reels build themselves.</p>
+        <div class="acts">
+          <a class="pill go" href="#join">Join the pilot</a>
+          <a class="pill call" href="#join" data-call>Book a call</a>
+        </div>
+        <p class="status">Automatic touch-finding is in pilot with a first group of coaches and players. Everything else on this page works today.</p>
+      </div>
+
+      <figure class="court-card">
+        <svg viewBox="0 0 600 440" role="img" aria-labelledby="rally-title">
+          <title id="rally-title">An example rally drawn on a court: a serve, a receive, a set and a hit, each a glowing flight between touches.</title>
+          <defs>
+            <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <g class="rays" stroke="#f2e5bc" stroke-width="1">
+            <line x1="372" y1="196" x2="372" y2="0"/><line x1="372" y1="196" x2="470" y2="0"/><line x1="372" y1="196" x2="570" y2="0"/>
+            <line x1="372" y1="196" x2="600" y2="70"/><line x1="372" y1="196" x2="600" y2="170"/><line x1="372" y1="196" x2="274" y2="0"/>
+            <line x1="372" y1="196" x2="174" y2="0"/><line x1="372" y1="196" x2="74" y2="0"/><line x1="372" y1="196" x2="0" y2="60"/><line x1="372" y1="196" x2="0" y2="160"/>
+          </g>
+          <g class="lines" fill="none" stroke="#f2e5bc" stroke-width="2.5" stroke-linejoin="round">
+            <path d="M170 112 L430 112 L560 404 L40 404 Z"/>
+            <path d="M146 166 L454 166"/>
+            <path d="M94 286 L506 286"/>
+            <path d="M122 222 L478 222" stroke-width="3"/>
+          </g>
+          <g class="net" fill="none" stroke="#f2e5bc">
+            <path d="M118 222 L118 168 M482 222 L482 168" stroke-width="3"/>
+            <path d="M118 170 L482 170" stroke-width="3"/>
+            <path d="M118 184 L482 184 M118 198 L482 198 M118 212 L482 212" stroke-width="1" opacity=".55"/>
+            <path d="M148 170V222M178 170V222M208 170V222M238 170V222M268 170V222M298 170V222M328 170V222M358 170V222M388 170V222M418 170V222M448 170V222" stroke-width="1" opacity=".4"/>
+          </g>
+          <g class="arcs" fill="none" stroke-width="4" stroke-linecap="round" filter="url(#glow)">
+            <path class="a1" pathLength="1" d="M392 92 Q 330 30 236 348" stroke="#83a5f8"/>
+            <path class="a2" pathLength="1" d="M236 348 Q 250 190 308 250" stroke="#8ec07c"/>
+            <path class="a3" pathLength="1" d="M308 250 Q 340 80 372 196" stroke="#fabd2f"/>
+            <path class="a4" pathLength="1" d="M372 196 Q 300 150 214 138" stroke="#fe8019"/>
+          </g>
+          <g class="touches">
+            <circle cx="392" cy="92" r="8" fill="#83a5f8"/><circle cx="236" cy="348" r="8" fill="#8ec07c"/>
+            <circle cx="308" cy="250" r="8" fill="#fabd2f"/><circle cx="372" cy="196" r="8" fill="#fe8019"/>
+          </g>
+        </svg>
+        <ol class="tags">
+          <li style="--c:#83a5f8;left:66%;top:12%"><b>0:00</b> Carter · Serve</li>
+          <li style="--c:#8ec07c;left:8%;top:79%"><b>0:02</b> Nguyen · Receive 3</li>
+          <li style="--c:#fabd2f;left:53%;top:62%"><b>0:03</b> Rossi · Set</li>
+          <li style="--c:#fe8019;left:66%;top:37%"><b>0:04</b> Silva · Hit, kill</li>
+        </ol>
+        <figcaption>Example rally</figcaption>
+      </figure>
+    </div>
   </header>
-  <main id="app"><div class="vb-spin" role="status"><span class="vb-stage"><span class="vb-ball"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><clipPath id="vb-clip"><circle cx="20" cy="20" r="17"/></clipPath></defs><circle cx="20" cy="20" r="17" class="vb-fill"/><g class="vb-seam" clip-path="url(#vb-clip)"><g transform="rotate(0 20 20)"><path d="M20 20C28 20 34 15 37 8"/><path d="M22 26C31 27 37 22 40 15"/></g><g transform="rotate(120 20 20)"><path d="M20 20C28 20 34 15 37 8"/><path d="M22 26C31 27 37 22 40 15"/></g><g transform="rotate(240 20 20)"><path d="M20 20C28 20 34 15 37 8"/><path d="M22 26C31 27 37 22 40 15"/></g></g><circle cx="20" cy="20" r="17" class="vb-edge"/></svg></span><span class="vb-shadow"></span></span><span class="muted small">Loading…</span></div></main>
-  <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script src="vendor/supabase.js"></script>
-  <script type="module" src="js/app.js"></script>
+
+  <main>
+    <section id="how" class="how">
+      <h2>From the game to every touch</h2>
+      <ol class="flow">
+        <li style="--c:#83a5f8"><b>Upload the video</b><span>Straight from your phone. A 20-minute game, filmed from a tripod at the side of the court.</span></li>
+        <li style="--c:#8ec07c"><b>The rallies are found</b><span>SetMe skips the time between points, so you jump from rally to rally.</span></li>
+        <li style="--c:#fabd2f"><b>Every touch is listed</b><span>Who touched the ball, what they did and when. In the pilot SetMe finds them for you.</span></li>
+        <li style="--c:#fe8019"><b>You check and grade</b><span>Fix anything it got wrong, give each touch a grade, done.</span></li>
+        <li style="--c:#d3869b"><b>Stats and reels follow</b><span>Per player, per game and per game day, with a reel of every player's touches to download.</span></li>
+      </ol>
+
+      <div class="review" aria-label="Example of the review screen">
+        <div class="screen">
+          <svg viewBox="0 0 480 270" aria-hidden="true">
+            <rect width="480" height="270" fill="#101736"/>
+            <g fill="none" stroke="#f2e5bc" stroke-width="2" opacity=".85"><path d="M150 70 L330 70 L430 250 L50 250 Z"/><path d="M110 128 L370 128"/><path d="M96 130 L96 92 L384 92 L384 130"/></g>
+            <path d="M200 60 Q 250 20 290 118" fill="none" stroke="#fabd2f" stroke-width="3.5" stroke-linecap="round" filter="url(#glow)"/>
+            <circle cx="290" cy="118" r="6" fill="#fabd2f"/>
+          </svg>
+          <div class="scrub"><span class="t">4:12</span><i><em style="width:31%"></em></i><span class="t">20:06</span></div>
+        </div>
+        <div class="list">
+          <div class="tabs"><span class="on">Touches</span><span>Stats</span><span>Reel</span></div>
+          <ul>
+            <li style="--c:#83a5f8"><time>4:09</time><span>Carter</span><b>Serve</b><em>2</em></li>
+            <li style="--c:#8ec07c"><time>4:11</time><span>Nguyen</span><b>Receive</b><em>3</em></li>
+            <li class="now" style="--c:#fabd2f"><time>4:12</time><span>Rossi</span><b>Set</b><em>check</em></li>
+            <li style="--c:#fe8019"><time>4:13</time><span>Silva</span><b>Hit</b><em>kill</em></li>
+            <li style="--c:#d3869b"><time>4:13</time><span>Becker</span><b>Block</b><em>1</em></li>
+            <li style="--c:#b8bb26"><time>4:15</time><span>Tanaka</span><b>Dig</b><em>2</em></li>
+          </ul>
+          <p class="ex">Example rally · names made up</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="today" class="today">
+      <h2>What works today, and what’s coming</h2>
+      <div class="cols">
+        <div>
+          <h3>Working in SetMe now</h3>
+          <ul class="ticks">
+            <li>Upload a game video from a phone; it keeps going if the connection drops.</li>
+            <li>Rallies found automatically, so the dead time between points goes by fast.</li>
+            <li>A review screen built for tagging: keys for player, action and grade, frame by frame.</li>
+            <li>Stats for every player, per game and per game day.</li>
+            <li>Highlight reels, and a reel of one player's touches you can download.</li>
+          </ul>
+        </div>
+        <div class="next">
+          <h3>Coming next: touches found for you</h3>
+          <p>SetMe finds every touch in the video: when it happened, which action and which player. You correct and grade instead of tagging from scratch.</p>
+          <p>Pilot coaches and players get it first, and help shape what it counts.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="who" class="who">
+      <div>
+        <h2>For coaches</h2>
+        <p>Film a session or a match, upload it once, and get every player's touches back. See who passes well under pressure, who's getting set, and show each player their own reel.</p>
+      </div>
+      <div>
+        <h2>For players</h2>
+        <p>Your own touches from a game, clipped and counted: every serve, receive, set and hit, with your stats game by game and a reel to keep.</p>
+      </div>
+    </section>
+
+    <section id="join" class="join">
+      <div class="form-side">
+        <h2>Join the pilot</h2>
+        <p>Tell us who you are and what you film. We read every request and reply personally.</p>
+        <form name="pilot" method="POST" data-netlify="true" netlify-honeypot="company" novalidate>
+          <input type="hidden" name="form-name" value="pilot">
+          <p class="hp"><label>Leave this empty <input name="company" tabindex="-1" autocomplete="off"></label></p>
+          <label><span>Name</span><input name="name" autocomplete="name" required></label>
+          <label><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+          <fieldset><legend>I'm a</legend>
+            <label class="opt"><input type="radio" name="role" value="coach" required> Coach or trainer</label>
+            <label class="opt"><input type="radio" name="role" value="player"> Player</label>
+            <label class="opt"><input type="radio" name="role" value="club"> Club</label>
+          </fieldset>
+          <label><span>What would you film? <i>(optional)</i></span><textarea name="films" rows="3" placeholder="e.g. weekly training, league matches, my own games"></textarea></label>
+          <button class="pill go" type="submit">Join the pilot</button>
+          <p class="msg" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+      <div class="call-side">
+        <h2>Rather talk first?</h2>
+        <p>Book a 20-minute call. Bring a video if you have one and we'll look at it together.</p>
+        <a class="pill call" href="#join" data-call>Book a call</a>
+        <p class="note" data-call-note>Booking opens soon. Until then, join the pilot and we'll set up a time with you.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span class="brand small"><svg aria-hidden="true"><use href="#ball"/></svg>SetMe</span>
+    <span>Indoor volleyball, every touch.</span>
+    <a href="/app/">Members sign in</a>
+  </footer>
+
+  <script>
+    // The calendar booking link. Until it's set, Book a call goes to the pilot form.
+    var CALL_URL = '';
+    document.querySelectorAll('[data-call]').forEach(function (a) {
+      if (CALL_URL) { a.href = CALL_URL; a.target = '_blank'; a.rel = 'noopener'; }
+    });
+    var note = document.querySelector('[data-call-note]');
+    if (note) note.hidden = !!CALL_URL;
+
+    // The pilot form goes to Netlify Forms without leaving the page.
+    var form = document.querySelector('form[name="pilot"]'), msg = form.querySelector('.msg'), btn = form.querySelector('button');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!form.checkValidity()) {
+        var bad = form.querySelector(':invalid');
+        msg.textContent = bad && bad.name === 'email' ? 'That email address doesn’t look right.' : bad && bad.name === 'role' ? 'Pick whether you’re a coach, a player or a club.' : 'Add your name and email so we can reply.';
+        msg.className = 'msg bad'; if (bad) bad.focus(); return;
+      }
+      btn.disabled = true; btn.textContent = 'Sending…'; msg.textContent = ''; msg.className = 'msg';
+      fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(form)).toString() })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); form.reset(); msg.textContent = 'You’re on the list. We’ll be in touch within a few days.'; msg.className = 'msg ok'; })
+        .catch(function () { msg.textContent = 'That didn’t send. Check your connection and try again.'; msg.className = 'msg bad'; })
+        .finally(function () { btn.disabled = false; btn.textContent = 'Join the pilot'; });
+    });
+  </script>
 </body>
 </html>
