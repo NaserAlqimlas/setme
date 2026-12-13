@@ -2,7 +2,7 @@
 // the results, then a box score per team (one stat line per player).
 
 const W = 1080, PAD = 50;
-const NAVY = '#14244f', ROW = '#1a2d63', SOFT = '#9fb0e0', DIM = '#6f80b8';
+const NAVY = '#101736', ROW = '#1d2a5a', SOFT = '#d5c4a1', DIM = '#a89984';
 const HEAD = '"Barlow Condensed", "Arial Narrow", sans-serif', BODY = 'Inter, system-ui, sans-serif';
 
 // Columns after the name: header, value. "a/b" = good out of total.
@@ -63,7 +63,7 @@ export async function recapImage(data, { title, subtitle = '', name, colors, tea
   ctx.fillStyle = NAVY; ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
 
-  ctx.font = `700 64px ${HEAD}`; ctx.fillStyle = '#ffffff';
+  ctx.font = `700 64px ${HEAD}`; ctx.fillStyle = '#f2e5bc';
   ctx.fillText(title.toUpperCase(), PAD, 100);
   if (subtitle) { ctx.font = `600 30px ${HEAD}`; ctx.fillStyle = SOFT; ctx.fillText(subtitle.toUpperCase(), PAD, 145); }
 
@@ -83,7 +83,7 @@ export async function recapImage(data, { title, subtitle = '', name, colors, tea
       const a = teamName(r.team_a, round).toUpperCase(), b = teamName(r.team_b, round).toUpperCase();
       fit(a, side, 42); ctx.textAlign = 'right'; ctx.fillStyle = color(r.team_a); ctx.globalAlpha = aWon === false ? .55 : 1; ctx.fillText(a, mid - 100, y + 48);
       fit(b, side, 42); ctx.textAlign = 'left'; ctx.fillStyle = color(r.team_b); ctx.globalAlpha = aWon === true ? .55 : 1; ctx.fillText(b, mid + 100, y + 48);
-      ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.fillStyle = '#f2e5bc';
       if (known) { ctx.font = `700 46px ${HEAD}`; ctx.fillText(`${r.score_a} – ${r.score_b}`, mid, y + 50); }
       else { ctx.font = `700 26px ${HEAD}`; ctx.fillStyle = SOFT; ctx.fillText('INCOMPLETE', mid, y + 46); }
       y += RESULT_H;
@@ -101,7 +101,7 @@ export async function recapImage(data, { title, subtitle = '', name, colors, tea
         const head = teamName(t.k, l.round).toUpperCase();
         fit(head, W - 2 * PAD, 34); ctx.fillStyle = color(t.k); ctx.fillText(head, PAD, y + 34);
         y += LINEUP_HEAD;
-        ctx.font = NAMES_FONT; ctx.fillStyle = '#ffffff';
+        ctx.font = NAMES_FONT; ctx.fillStyle = '#f2e5bc';
         for (const line of t.lines) { ctx.fillText(line, PAD, y + 26); y += LINEUP_LINE; }
         y += LINEUP_GAP;
       }
@@ -123,7 +123,7 @@ export async function recapImage(data, { title, subtitle = '', name, colors, tea
       list.forEach((p, i) => {
         if (i % 2 === 0) { ctx.fillStyle = ROW; ctx.beginPath(); ctx.roundRect(PAD - 12, y - 4, W - 2 * PAD + 24, ROW_H, 10); ctx.fill(); }
         ctx.fillStyle = color(k); ctx.fillRect(PAD - 12, y - 4, 5, ROW_H);
-        ctx.textAlign = 'left'; ctx.font = `600 28px ${BODY}`; ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left'; ctx.font = `600 28px ${BODY}`; ctx.fillStyle = '#f2e5bc';
         let size = 28;
         while (size > 18 && ctx.measureText(name(p.pid)).width > nameW - 20) ctx.font = `600 ${--size}px ${BODY}`;
         ctx.fillText(name(p.pid), PAD + 6, y + 32);
@@ -131,7 +131,7 @@ export async function recapImage(data, { title, subtitle = '', name, colors, tea
         COLS.forEach(([, get], c) => {
           const v = get(p);
           ctx.font = c === 0 ? `700 30px ${BODY}` : `500 26px ${BODY}`;
-          ctx.fillStyle = v === 0 || v === '–' ? DIM : '#ffffff';
+          ctx.fillStyle = v === 0 || v === '–' ? DIM : '#f2e5bc';
           ctx.fillText(String(v), x0 + step * (c + .5), y + 32);
         });
         y += ROW_H;
