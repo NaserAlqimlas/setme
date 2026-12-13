@@ -7,7 +7,7 @@
 import { servingOrder } from './teams.mjs';
 
 const W = 1080, PAD = 60, COURT_W = W - 2 * PAD, COURT_H = 520, INSET = 40;
-const NAVY = '#14244f', FREE = '#1d3fbf', FLOOR = '#eab676', LINE = '#ffffff', YELLOW = '#ffc531';
+const NAVY = '#101736', FREE = '#1d2a5a', FLOOR = '#5a3428', LINE = '#f2e5bc', YELLOW = '#fabd2f';
 const HEAD = '"Barlow Condensed", "Arial Narrow", sans-serif', BODY = 'Inter, system-ui, sans-serif';
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -38,7 +38,7 @@ function pill(ctx, x, y, name, color, mark, maxW) {
     tx += 40;
     ctx.font = `600 ${size}px ${BODY}`;
   }
-  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f2e5bc'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(name, tx, y + 1, w - (tx - (x - w / 2)) - 16);
 }
 
@@ -92,7 +92,7 @@ function court(ctx, y, a, b, colorA, colorB, mark) {
 function matchTitle(ctx, y, n, parts) {
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   let x = PAD;
-  ctx.font = `700 30px ${HEAD}`; ctx.fillStyle = '#9fb0e0';
+  ctx.font = `700 30px ${HEAD}`; ctx.fillStyle = '#d5c4a1';
   ctx.fillText(`COURT ${n}`, x, y); x += ctx.measureText(`COURT ${n}`).width + 24;
   // Team names can be long ("Mohammed's Team"): shrink the line so it fits the image.
   const font = (color, k) => color ? `700 ${Math.round(44 * k)}px ${HEAD}` : `600 ${Math.round(30 * k)}px ${HEAD}`;
@@ -100,7 +100,7 @@ function matchTitle(ctx, y, n, parts) {
   const k = Math.min(1, (W - PAD - x) / width(1));
   for (const [text, color] of parts) {
     ctx.font = font(color, k);
-    ctx.fillStyle = color ?? '#9fb0e0';
+    ctx.fillStyle = color ?? '#d5c4a1';
     ctx.fillText(text, x, y); x += ctx.measureText(text).width + 16;
   }
 }
@@ -109,7 +109,7 @@ function bench(ctx, y, team, label, color, mark) {
   ctx.font = `700 44px ${HEAD}`; ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillText(label.toUpperCase(), PAD, y);
   const lw = ctx.measureText(label.toUpperCase()).width;
-  ctx.font = `600 30px ${HEAD}`; ctx.fillStyle = '#9fb0e0';
+  ctx.font = `600 30px ${HEAD}`; ctx.fillStyle = '#d5c4a1';
   ctx.fillText('NEXT UP', PAD + lw + 16, y);
   const colW = COURT_W / 3;
   ordered(team.players).forEach((p, i) => pill(ctx, PAD + colW * (i % 3 + 0.5), y + 60 + Math.floor(i / 3) * 76, p.name, color, mark(p), colW - 16));
@@ -131,7 +131,7 @@ export async function courtImage(teams, { title = '', colors, names = teams.map(
 
   if (title) {
     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-    ctx.font = `700 64px ${HEAD}`; ctx.fillStyle = '#ffffff';
+    ctx.font = `700 64px ${HEAD}`; ctx.fillStyle = '#f2e5bc';
     ctx.fillText(title.toUpperCase(), PAD, 100);
   }
 

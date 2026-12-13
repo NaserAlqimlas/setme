@@ -28,7 +28,7 @@ export const forPlayer = (s, p) => s !== 'setting_skill' || (p.setting && p.sett
 // 'U' is a tap on don't know. A skill with nothing pressed hasn't been answered yet.
 export const RATING_OPTIONS = [['U', 'U', 'u'], [0, '0'], [.25, '.25'], [.5, '.5'], [.75, '.75'], [1, '1']];
 export const TIER_OPTIONS = TIERS.map(t => [t, t[0].toUpperCase() + t.slice(1)]);
-export const TEAM_COLORS = ['#2f6fde', '#e8663a', '#18a36f', '#c99400', '#8b5cf6', '#d6407a'];
+export const TEAM_COLORS = ['#458588', '#d65d0e', '#98971a', '#d79921', '#b16286', '#689d6a'];
 
 // ---------- helpers ----------
 export function h(tag, attrs = {}, ...kids) {

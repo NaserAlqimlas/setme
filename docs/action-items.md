@@ -38,6 +38,14 @@ the date and what was learned next to each. Started 13 December 2026.
 - [ ] Terms, privacy and consent for uploaded video and for training on corrections.
 - [ ] Later, after a pilot pays: self-serve club sign-up, billing.
 
+## Brand
+
+- [ ] New logo for the new design language (1980s Olympic poster, indoor volleyball): replace the ball mark in
+      `site/icon.svg`, the app's inline symbol (`site/app/index.html`), the landing page and the share images.
+- [ ] Tag screen action buttons in the action colours (serve blue, receive aqua, set yellow, hit orange, block
+      purple, dig green, error red).
+- [ ] Decide whether the app defaults to dark (the video-review look) or keeps following the device.
+
 ## Parked
 
 - In/out calls and landing spots (79% near half, 55% far half).

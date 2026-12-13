@@ -2,7 +2,7 @@
 // the period, a few headline numbers, then one row per award. Results only, nothing from ratings.
 
 const W = 1080, PAD = 60;
-const NAVY = '#14244f', ROW = '#1a2d63', SOFT = '#9fb0e0', DIM = '#6f80b8', YELLOW = '#ffc531';
+const NAVY = '#101736', ROW = '#1d2a5a', SOFT = '#d5c4a1', DIM = '#a89984', YELLOW = '#fabd2f';
 const HEAD = '"Barlow Condensed", "Arial Narrow", sans-serif', BODY = 'Inter, system-ui, sans-serif';
 const NAMES = 30, LINE = 40; // names: font size, line height
 const MAX_LINES = 2;
@@ -51,14 +51,14 @@ export async function seasonImage(rec, { title, name }) {
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
 
   ctx.font = `700 30px ${HEAD}`; ctx.fillStyle = YELLOW; ctx.fillText('SEASON RECAP', PAD, 80);
-  fit(ctx, title.toUpperCase(), 700, 72, HEAD, W - 2 * PAD); ctx.fillStyle = '#ffffff'; ctx.fillText(title.toUpperCase(), PAD, 150);
+  fit(ctx, title.toUpperCase(), 700, 72, HEAD, W - 2 * PAD); ctx.fillStyle = '#f2e5bc'; ctx.fillText(title.toUpperCase(), PAD, 150);
 
   // Headline numbers.
   const stats = [[rec.days, rec.days === 1 ? 'GAME DAY' : 'GAME DAYS'], [rec.games, rec.games === 1 ? 'GAME' : 'GAMES'], [rec.players, rec.players === 1 ? 'PLAYER' : 'PLAYERS']];
   const colW = (W - 2 * PAD) / stats.length;
   stats.forEach(([v, label], i) => {
     const x = PAD + colW * i;
-    ctx.font = `700 64px ${HEAD}`; ctx.fillStyle = '#ffffff'; ctx.fillText(String(v), x, 245);
+    ctx.font = `700 64px ${HEAD}`; ctx.fillStyle = '#f2e5bc'; ctx.fillText(String(v), x, 245);
     ctx.font = `600 24px ${HEAD}`; ctx.fillStyle = SOFT; ctx.fillText(label, x, 278);
   });
 
@@ -70,7 +70,7 @@ export async function seasonImage(rec, { title, name }) {
     ctx.fillStyle = YELLOW; ctx.fillRect(PAD - 14, y, 6, hh);
     ctx.textAlign = 'left';
     ctx.font = `700 26px ${HEAD}`; ctx.fillStyle = SOFT; ctx.fillText(r.title.toUpperCase(), PAD + 12, y + 40);
-    ctx.font = `600 ${NAMES}px ${BODY}`; ctx.fillStyle = '#ffffff';
+    ctx.font = `600 ${NAMES}px ${BODY}`; ctx.fillStyle = '#f2e5bc';
     r.lines.forEach((line, i) => ctx.fillText(line, PAD + 12, y + 84 + i * LINE));
     ctx.textAlign = 'right'; ctx.font = `700 ${r.size}px ${HEAD}`; ctx.fillStyle = YELLOW;
     ctx.fillText(r.detail, W - PAD, y + hh / 2 + 14);
