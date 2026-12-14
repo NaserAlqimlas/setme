@@ -2,7 +2,7 @@
 // and a box score with everyone's line) and your own. Organizers and the super see every game; players and raters see
 // every game on published game days (netlify/functions/game-view.mjs). The super also uploads videos
 // here (Upload several) and can go from a game to tagging it.
-import { ask, callFn, fill, h, me, pageHead, q, render, sb, bigVideoButton, isBigVideo, spinner, TEAM_COLORS, toast, withSpinner } from '../ui.mjs';
+import { ask, callFn, downloadFile, fill, h, me, menu, pageHead, q, render, sb, bigVideoButton, isBigVideo, spinner, TEAM_COLORS, toast, withSpinner } from '../ui.mjs';
 import { frameKey, jumpTo, playAt, rallyAt, stepFrame, watchFps } from '../rallytimes.mjs';
 import { ACTIONS, bestPlayers, forServe, FRONT_ROW, fromRows, gameDetail, gradeLabel, POSITIONS, positions, recap, rotations, serveCycle, tally, teamSummary } from '../stats.mjs';
 import { matchFiles, numbered, problems } from '../bulkmatch.mjs';
@@ -14,6 +14,7 @@ import { gameLine } from './club.mjs';
 import { searchDays, toTag } from '../gamesearch.mjs';
 import { highlightBox, videoControl } from '../highlights.mjs';
 import { moments } from '../suggest.mjs';
+import { touchesCsv } from '../touchcsv.mjs';
 
 let openGame = null;   // the game shown, kept while moving between pages
 let showAllToTag = false;   // the super's to-tag list, opened past its first few
@@ -97,7 +98,9 @@ function toTagCard(days) {
     const games = toTag(days), off = all().filter(g => g.not_recorded && !g.tagged);
     const shown = showAllToTag ? games : games.slice(0, FEW);
     fill(card, h('div', { class: 'row', style: 'justify-content:space-between;align-items:baseline' },
-        h('h3', {}, 'To tag'), games.length > 0 && h('span', { class: 'muted small' }, `${games.length} game${games.length === 1 ? '' : 's'} left`)),
+        h('h3', {}, 'To tag'), h('span', { class: 'row', style: 'gap:10px;align-items:baseline' },
+          games.length > 0 && h('span', { class: 'muted small' }, `${games.length} game${games.length === 1 ? '' : 's'} left`),
+          h('button', { type: 'button', class: 'ghost sm', title: 'Every tagged touch from games with a video, as a spreadsheet', onclick: () => downloadTouches(null) }, 'Download all touches'))),
       games.length ? h('ul', { class: 'gd-games' }, shown.map(g => h('li', { class: 'gd-totag' },
         h('button', { type: 'button', class: 'gd-game', onclick: () => openTagging(g.played_on, g.id) },
           h('span', { class: 'muted small gd-n' }, `${day(g.played_on)} · Game ${g.n}`), line(g),
@@ -180,6 +183,25 @@ function fixCard(g, fix, tagged, close) {
       h('button', { class: 'ghost sm', onclick: close }, 'Cancel'))];
 }
 
+// The super's downloads, for checking automatic touch-finding: tagged touches as a spreadsheet (one game, or every game
+// with a video), and a game's video under the name the spreadsheet's video column gives it.
+async function downloadTouches(game) {
+  try {
+    toast('Preparing the touches…');
+    const { rows } = await callFn('game-view', { action: 'touches', ...(game ? { game: game.id } : {}) });
+    if (!rows.length) return toast(game ? 'This game has no tagged touches yet.' : 'No tagged games with a video yet.');
+    downloadFile(touchesCsv(rows), game ? `setme-game-${game.id}-touches.csv` : `setme-touches-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv');
+    toast(`${rows.length} touch${rows.length === 1 ? '' : 'es'} downloaded`);
+  } catch (e) { toast(e.message); }
+}
+async function downloadVideo(game) {
+  try {
+    const r = await callFn('video', { action: 'download', game: game.id });
+    h('a', { href: r.url, rel: 'noopener' }).click();
+    toast(r.original ? `Downloading ${r.file}, the original upload` : `Downloading ${r.file}. The original upload is gone (kept 7 days), so this is the copy made for watching.`);
+  } catch (e) { toast(e.message); }
+}
+
 // One game: video and rallies on the left, the numbers on the right (stacked on a phone).
 function gameView(g, back) {
   const fix = h('div', { class: 'card', hidden: true }, spinner('Loading…'));
@@ -196,7 +218,8 @@ function gameView(g, back) {
             : [h('span', { style: `--tc:${color(g.a.k)}` }, g.a.name, ' ', h('b', {}, String(g.a.score))), h('span', { class: 'muted' }, ' – '),
               h('span', { style: `--tc:${color(g.b.k)}` }, h('b', {}, String(g.b.score)), ' ', g.b.name)]))),
       me.role === 'super' && h('button', { class: 'ghost sm', onclick: () => { fix.hidden = !fix.hidden; } }, 'Fix teams or score'),
-      me.role === 'super' && h('button', { class: 'ghost sm', onclick: () => openTagging(g.played_on, g.id) }, 'Tag this game')),
+      me.role === 'super' && h('button', { class: 'ghost sm', onclick: () => openTagging(g.played_on, g.id) }, 'Tag this game'),
+      me.role === 'super' && g.video && menu('Download', [['Video', () => downloadVideo(g)], ['Touches (spreadsheet)', () => downloadTouches(g)]])),
     fix,
     h('div', { class: 'gd-cols' }, left, right));
   load();

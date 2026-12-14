@@ -656,7 +656,7 @@ button.filter-chip[aria-pressed=true]::before { content: '✓'; margin-right: 6p
 
 /* Floating things keep a shadow; flat cards don't. */
 .guide-fab { box-shadow: 0 6px 20px rgb(15 22 48 / .22); }
-.account .menu-list { left: auto; right: 0; }
+.account .menu-list, .gd-top details.menu .menu-list { left: auto; right: 0; }
 @media (min-width: 641px) { .page-head details.menu .menu-list { left: auto; right: 0; } }
 /* Final standings once a game day is ended. */
 .standings { list-style: none; margin: 4px 0 0; padding: 0; counter-reset: st; }

@@ -6,6 +6,9 @@
 //   { action: 'watch', game }        -> { job: { id, status, progress, error, file_name }, url?, rallies?, sound? }
 //                                       url: the copy to watch, a link that works for LINK_SECONDS. Players only get
 //                                       finished videos; organizers and the super also see the status while it's analysed.
+// Super only:
+//   { action: 'download', game }     -> { url, file, original }   a link that saves the game's video: the original upload
+//                                       while it's kept (7 days after the analysis), then the copy made for watching
 // Super only (uploading goes straight from the browser to storage, in parts, with these links):
 //   { action: 'start', game, name, size, type } -> { job, partBytes, parts: [{ n, url }] }
 //   { action: 'resume', job }        -> { partBytes, parts }        fresh links for an upload left part-way
@@ -16,6 +19,7 @@
 //                                       before that existed: the given games', or every one still without, 25 at a time
 import { caller, json, rest } from '../lib/supabase.mjs';
 import { r2 } from '../lib/r2.mjs';
+import { videoFile } from '../../site/js/touchcsv.mjs';
 import { canWatch, shownOnly, LINK_SECONDS, originalKey, PART_BYTES, parts as partsOf, sign, viewingKey } from '../lib/video.mjs';
 
 const enc = encodeURIComponent;
@@ -87,6 +91,19 @@ export default async (req) => {
         out.sound = job.result?.sound ?? null;
       }
       return json(out);
+    }
+
+    if (body.action === 'download') {
+      if (me.role !== 'super') return json({ error: 'Only the super downloads videos' }, 403);
+      if (!bucket) return json({ error: NOT_SET_UP }, 503);
+      const [g] = await rest(`games?id=eq.${Number(body.game)}&select=id,video_kind,video_ref`);
+      if (!g || g.video_kind !== 'upload' || !g.video_ref) return json({ error: 'This game has no uploaded video' }, 404);
+      const job = await jobOf(g.video_ref);
+      const original = !!job?.original_key && job.status !== 'uploading';
+      const key = original ? job.original_key : job?.status === 'done' ? job.viewing_key : null;
+      if (!key) return json({ error: 'This video isn\'t ready to download yet' }, 404);
+      const file = videoFile(g.id, job.file_name, original);
+      return json({ url: bucket.getUrl(key, 3600, file), file, original });
     }
 
     if (!['start', 'resume', 'finish', 'retry', 'cancel', 'sound'].includes(body.action)) return json({ error: 'Unknown action' }, 400);
