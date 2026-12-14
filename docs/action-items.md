@@ -50,6 +50,38 @@ the date and what was learned next to each. Started 13 December 2026.
 - [ ] Later, for coaches: practice vs match videos, shared notes and goals, progress over weeks, send a player
       their reel, several teams under one coach.
 
+## Usage tracking (who uses SetMe, and how)
+
+- [ ] Landing page visits: Cloudflare Web Analytics (free, no cookies) or Netlify Analytics ($9 a month). Pick one;
+      Cloudflare needs a free account and its token.
+- [ ] A `usage` table in Supabase: person, club, event, page, time, small optional detail. Upgrade SQL safe to run
+      again; the app works before it runs.
+- [ ] `track()` in the app for moments, not motion: pages opened and real actions (teams built, scores saved,
+      video uploaded, reel made, stats viewed, pilot form sent). One row per tagging session, never per touch.
+      Actions only, never content: no rating values, no notes.
+- [ ] Keep events 90 days; a nightly job rolls older ones into daily totals per person and feature, kept for good.
+      Indexes by time, person and club.
+- [ ] A Usage tab on Users (super only): active this week and month, each person's last visit, which features
+      are used and by whom, drop-off from invite to second week, game-day timing (list to teams to first score),
+      video uploads, tagging minutes per video, reels made.
+- [ ] Quick win first: each member's last sign-in (Supabase already records it) on the Users page.
+- [ ] One plain line in the app telling members that usage is recorded to improve SetMe.
+
+## Admin dashboard (super only; later the platform admin across clubs)
+
+- [ ] An Admin page in SetMe, backed by one function that gathers everything with the secret key, super only.
+- [ ] Usage: active this week and month, last visits, new and gone-quiet members, features by role, drop-off
+      from invite to coming back (from the usage table).
+- [ ] Pilot and growth: pilot sign-ups saved to Supabase too (not only Netlify Forms), each marked contacted, in
+      pilot or declined; landing page visits next to sign-ups.
+- [ ] Video: uploads, analyses done, failed or stuck, R2 storage and its cost, processing time a month as a Modal
+      cost estimate, videos still to tag and tagging minutes per video.
+- [ ] Health: which SQL upgrades have run and which are missing (checked against the database), failed emails,
+      function errors, invites never accepted.
+- [ ] Club data: game days and games, tagged vs untagged, players with too few raters, unlinked accounts,
+      duplicate-looking players.
+- [ ] First: the SQL-upgrade check and the video health section (useful before any usage data exists).
+
 ## Brand
 
 - [ ] New logo for the new design language (1980s Olympic poster, indoor volleyball): replace the ball mark in
