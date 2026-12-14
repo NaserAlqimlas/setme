@@ -106,6 +106,7 @@ function toTagCard(days) {
           h('span', { class: 'muted small gd-n' }, `${day(g.played_on)} · Game ${g.n}`), line(g),
           h('span', { class: 'gd-tags' }, g.video ? h('span', { class: 'chip plain' }, '▶ Video') : h('span', { class: 'muted small' }, 'No video'),
             h('span', { class: 'chip plain' }, 'Tag →'))),
+        g.video && h('button', { type: 'button', class: 'ghost sm', title: 'Download this game\'s video', 'aria-label': `Download the video of game ${g.n} on ${day(g.played_on)}`, onclick: () => downloadVideo(g) }, '⬇ Video'),
         !g.video && h('button', { type: 'button', class: 'ghost sm', title: 'Nobody filmed this game, so it can\'t be tagged. Takes it off this list.', onclick: () => mark(g, true) }, 'Not recorded'))))
         : h('p', { class: 'muted' }, 'Every game is tagged.'),
       games.length > FEW && h('button', { class: 'ghost sm', style: 'margin-top:8px', onclick: () => { showAllToTag = !showAllToTag; paint(); } },
