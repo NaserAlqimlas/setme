@@ -8,6 +8,8 @@
 //      no_set, middles } (middles: setters who set all game unless marked not setting, as on Scores).
 //      rallies: the game's tags with touches, as stored (everyone's, for the box score); video: the uploaded copy to
 //      watch (a link that expires) and the rally times found in it.
+//   { action: 'touches', game? } -> { rows }   the super only: tagged touches of one game, or of every game with an
+//      uploaded video, one row per touch (site/js/touchcsv.mjs), for downloading next to the videos.
 // Organizers and the super: every game. Players and raters: every game on published game days.
 import { caller, json, rest } from '../lib/supabase.mjs';
 import { r2 } from '../lib/r2.mjs';
@@ -15,6 +17,7 @@ import { buildDays, teamsOf } from '../lib/gamedays.mjs';
 import { teamNames } from '../../site/js/teams.mjs';
 import { GAME_LINKS, linkGame } from '../../site/js/stats.mjs';
 import { canWatch, LINK_SECONDS, shownOnly } from '../lib/video.mjs';
+import { touchRows } from '../../site/js/touchcsv.mjs';
 
 const enc = encodeURIComponent;
 async function allRows(path) {
@@ -79,6 +82,21 @@ export default async (req) => {
       const videos = new Set(jobs.filter(j => merged.find(g => g.id === j.game_id && g.video_kind === 'upload' && g.video_ref === j.id)).map(j => j.game_id));
       const days = buildDays({ sessions, rounds, games: merged, players, tagged, videos, unrecorded: new Set(unrecorded.map(g => g.id)), me });
       return json({ days, me: { role: me.role, player_id: me.player_id }, highlights, bloopers, unscored });
+    }
+
+    if (body.action === 'touches') {
+      if (me.role !== 'super') return json({ error: 'Only the super downloads touches' }, 403);
+      const one = body.game != null ? `&id=eq.${Number(body.game)}` : '';
+      const pick = 'id,players_a,players_b,sessions(played_on)';
+      const games = await allRows(`games?video_kind=eq.upload&video_ref=not.is.null${one}&select=${pick},game_joins(side,player_id)&order=id`)
+        .catch(() => allRows(`games?video_kind=eq.upload&video_ref=not.is.null${one}&select=${pick}&order=id`));
+      if (!games.length) return json({ rows: [] });
+      const ids = games.map(g => g.id);
+      const rallies = [];
+      for (let i = 0; i < ids.length; i += 50) rallies.push(...await allRows(`rallies?game_id=in.(${ids.slice(i, i + 50).join(',')})&select=game_id,seq,video_t,serving,won_by,touches(seq,player_id,action,grade,video_t)&order=game_id,seq`));
+      const names = new Map((await allRows('players?select=id,name&order=id')).map(p => [p.id, p.name]));
+      const shaped = games.map(g => ({ id: g.id, played_on: g.sessions?.played_on ?? null, players_a: g.players_a, players_b: g.players_b, joins: g.game_joins ?? [] }));
+      return json({ rows: touchRows(shaped, rallies, names) });
     }
 
     if (body.action === 'game') {
