@@ -1,5 +1,5 @@
 import { ask, avatar, callFn, choose, fill, firstName, fmt, h, LABEL, me, missing, pageHead, profileLink, q, render, sb, seg, bigVideoButton, isBigVideo, spinner, stacked, TEAM_COLORS, toast, today, toggle, withSpinner } from '../ui.mjs';
-import { frameKey, frameStep, jumpTo, parseRallyTimes, playAt, rallyAt, stepFrame, watchFps } from '../rallytimes.mjs';
+import { frameKey, frameStep, jumpTo, nextCue, parseRallyTimes, playAt, rallyAt, stepFrame, watchFps } from '../rallytimes.mjs';
 import { highlightBox } from '../highlights.mjs';
 import { moments } from '../suggest.mjs';
 import { activeUpload, savedUpload, sentShare, uploadVideo } from '../upload.mjs';
@@ -451,6 +451,11 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
   const timesKey = `setme-rallytimes-${g.id}`;
   let found = null;
   try { found = JSON.parse(localStorage.getItem(timesKey)); } catch { /* none */ }
+  // Reviewing the touches the vision tool found (game.touches.json): cue is the one being looked at (its time); found
+  // touches marked not a touch (X) are kept on this device, so they don't come up again.
+  const notTouchKey = `setme-touchskip-${g.id}`;
+  let cue = null, stopAt = null, skipped = new Set();
+  try { skipped = new Set(JSON.parse(localStorage.getItem(notTouchKey)) ?? []); } catch { /* none */ }
   let draft = null;
   if (!ro) try { draft = JSON.parse(localStorage.getItem(draftKey)); } catch { /* no draft */ }
   // Changes on this device that never reached the database: apply them on top of what's saved. Rallies someone
@@ -512,16 +517,23 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
   const undo = () => { if (!history.length) return toast('Nothing to undo'); rallies = JSON.parse(history.pop()); sel = null; skipAuto = false; editing = null; changed(); };
 
   // ----- tagging -----
-  const newRally = () => ({ id: crypto.randomUUID(), seq: Math.max(0, ...rallies.map(r => r.seq)) + 1, t: now(), serve: serving(), won: null, touches: [] });
+  const newRally = (t = now()) => ({ id: crypto.randomUUID(), seq: Math.max(0, ...rallies.map(r => r.seq)) + 1, t, serve: serving(), won: null, touches: [] });
+  // While reviewing a found touch, a touch tagged near it takes its time (the moment the ball was hit, not when the
+  // key was pressed), and the next found touch plays.
+  const cueNow = () => cue != null && player && Math.abs(player.now() - cue) <= 1.5 ? cue : null;
   const addTouch = (p, a, grade) => {
     snapshot();
+    // The found touch is used up by this tag, so a touch tagged by hand after it keeps its own time.
+    const used = cueNow(), at = used ?? now();
+    cue = null; stopAt = null;
     let r = open();
-    if (!r) { r = newRally(); rallies.push(r); }
-    r.touches.push({ p, a, g: grade, t: now() });
+    if (!r) { r = newRally(at); rallies.push(r); }
+    r.touches.push({ p, a, g: grade, t: at });
     const end = endsRally(a, grade);
     if (end) r.won = end === 'won' ? side(p) : other(side(p));
     sel = null; skipAuto = false; editing = null; changed();
     if (end) toast(`Point ${name[r.won]}`);
+    if (used != null) setTimeout(() => goCue(1, false, used), 250);
   };
   const point = s => {
     snapshot();
@@ -655,12 +667,36 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
   const gapTimer = setInterval(() => {
     if (!wrap.isConnected) { if (shown) clearInterval(gapTimer); return; }
     shown = true;
-    if (!player?.rate || replaying || !found) return;
+    if (!player?.rate || replaying || !found || stopAt != null) return;
     const t = player.now();
     const inGap = fast && !player.paused() && !found.rallies.some(r => t >= r.start - 1.5 && t <= r.end + 1)
       && found.rallies.some(r => r.start > t);   // after the last rally found, normal speed
     if (inGap !== speeding) { speeding = inGap; player.rate(inGap ? FAST : 1); paintFound(); }
   }, 200);
+  // Found touches (J): play from 1.5 s before one to just after it, then pause there to tag it. again: the same one.
+  const taggedTimes = () => rallies.flatMap(r => r.touches.map(t => t.t)).filter(t => t != null);
+  const toCheck = () => (found?.touches ?? []).filter(x => !skipped.has(x) && !taggedTimes().some(y => Math.abs(y - x) <= 0.35)).length;
+  const goCue = (dir, again = false, after = null) => {
+    if (!found?.touches?.length || !player) return;
+    const from = after ?? cueNow() ?? player.now();
+    const i = again && cue != null ? found.touches.indexOf(cue) : nextCue(found.touches, taggedTimes(), skipped, from, dir);
+    if (i < 0) return toast(dir > 0 ? 'No more found touches after this point' : 'No found touches before this point');
+    cue = found.touches[i]; stopAt = cue + 0.5;
+    if (speeding) { speeding = false; }
+    player.rate?.(1); player.seek(Math.max(0, cue - 1.5)); player.play();
+    paintFound();
+  };
+  const notTouch = () => {
+    if (cueNow() == null) return toast('Press J to go to a found touch first');
+    skipped.add(cue);
+    try { localStorage.setItem(notTouchKey, JSON.stringify([...skipped])); } catch { /* this visit only */ }
+    goCue(1);
+  };
+  const cueTimer = setInterval(() => {
+    if (!wrap.isConnected) { if (shown) clearInterval(cueTimer); return; }
+    if (stopAt == null || !player || player.paused()) return;
+    if (player.now() >= stopAt) { player.pause(); stopAt = null; }
+  }, 80);
   // Jump to the next (dir 1) or previous (-1) rally the vision tool found.
   const go = dir => {
     if (!found || !player) return;
@@ -672,13 +708,17 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
   const paintFound = () => {
     const n = found ? (ro ? ' · N next rally' : ' · N next rally (Shift N back)') : '';
     const hk = hlBox && me.role === 'super' ? ' · H highlight (Shift H blooper)' : '';
-    keyHint.textContent = ro ? `Keys: space play/pause · ← → skip 2 s · < > one frame · R replay slowly${n}${hk} · tap a rally or touch to watch it`
-      : `Keys: space play/pause · ← → skip 2 s · < > one frame · R replay slowly${n}${hk} · 1–6 player in that spot (Shift: other team) · 0–3 grade · S P T A B D action · U undo · Esc clear · tap a touch to fix it`;
+    const jk = found?.touches?.length ? (ro ? ' · J next found touch' : ' · J next found touch (K again, X not a touch)') : '';
+    keyHint.textContent = ro ? `Keys: space play/pause · ← → skip 2 s · < > one frame · R replay slowly${n}${jk}${hk} · tap a rally or touch to watch it`
+      : `Keys: space play/pause · ← → skip 2 s · < > one frame · R replay slowly${n}${jk}${hk} · 1–6 player in that spot (Shift: other team) · 0–3 grade · S P T A B D action · U undo · Esc clear · tap a touch to fix it`;
     if (!found) return foundBar.replaceChildren();
     const at = player ? rallyAt(found.rallies, player.now()) : -1;
     foundBar.replaceChildren(
-      h('span', { class: 'small' }, h('b', {}, `${found.rallies.length} rallies found`), at >= 0 ? ` · watching ${at + 1}` : speeding ? ` · between rallies, ${FAST}×` : '', ` · ${rallies.length} tagged`),
+      h('span', { class: 'small' }, h('b', {}, `${found.rallies.length} rallies found`), at >= 0 ? ` · watching ${at + 1}` : speeding ? ` · between rallies, ${FAST}×` : '', ` · ${rallies.length} tagged`,
+        found.touches?.length ? h('span', {}, ' · ', h('b', {}, `${toCheck()} of ${found.touches.length} found touches to check`)) : ''),
       h('span', { class: 'grow' }),
+      found.touches?.length > 0 && !ro && h('button', { class: 'sm', onclick: () => goCue(1), disabled: !player, title: 'Plays the next touch the vision tool found, then pauses on it to tag (J)' }, 'Next touch ▶'),
+      found.touches?.length > 0 && !ro && cueNow() != null && h('button', { class: 'ghost sm', onclick: notTouch, title: 'Not a touch (X)' }, 'Not a touch'),
       player?.rate && toggle(`${FAST}× between rallies`, fast, v => { fast = v; try { localStorage.setItem(skipKey, v ? 'on' : 'off'); } catch { /* this visit only */ } if (!v && speeding) { speeding = false; player.rate(1); } paintFound(); }),
       h('button', { class: 'ghost sm', onclick: () => go(-1), disabled: !player }, '◀ Previous'),
       h('button', { class: 'ghost sm', onclick: () => go(1), disabled: !player }, 'Next rally ▶'),
@@ -723,7 +763,7 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
         video?.kind === 'upload' ? 'Upload again' : 'Upload for analysis'), up,
       h('button', { class: 'ghost sm', onclick: () => file.click() }, video?.kind === 'file' ? `Open ${video.name}` : 'Open video file'), file,
       h('span', { class: 'muted small' }, 'or'), yt, h('button', { class: 'ghost sm', onclick: loadYt }, 'Load'),
-      h('button', { class: 'ghost sm', onclick: () => times.click(), title: 'The game.rallies.json file the vision tool made' }, found ? 'Other rally times' : 'Load rally times'), times);
+      h('button', { class: 'ghost sm', onclick: () => times.click(), title: 'The game.rallies.json or game.touches.json file the vision tool made' }, found ? 'Other rally times' : 'Load rally times'), times);
     paintFound();
     if (!player && !videoBox.children.length) videoBox.replaceChildren(video?.kind === 'upload' ? spinner('Loading the uploaded video…') : h('p', { class: 'muted small' },
       video?.kind === 'file' ? `Open ${video.name} again to see the video. It never leaves this device.`
@@ -1101,7 +1141,10 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
     else if (k === 'n' && found) { e.preventDefault(); go(e.shiftKey ? -1 : 1); }
     else if (k === 'h' && hlBox?.hotkey) { e.preventDefault(); hlBox.hotkey(e.shiftKey ? 'blooper' : 'highlight'); }
     else if (k === 'r') { e.preventDefault(); replay(); }
+    else if (k === 'j' && found?.touches?.length) { e.preventDefault(); goCue(e.shiftKey ? -1 : 1); }
+    else if (k === 'k' && cue != null) { e.preventDefault(); goCue(1, true); }
     else if (ro) return;
+    else if (k === 'x' && found?.touches?.length) { e.preventDefault(); notTouch(); }
     else if (k === 'escape') { if (editing) { editing = null; paintList(); } sel = null; skipAuto = true; paintPad(); }
     else if (k === 'u') undo();
     else if (!sel && /^Digit[1-6]$/.test(e.code)) { e.preventDefault(); pickSpot(Number(e.code.slice(5)), e.shiftKey); }
