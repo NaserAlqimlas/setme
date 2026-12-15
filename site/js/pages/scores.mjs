@@ -520,7 +520,10 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
   const newRally = (t = now()) => ({ id: crypto.randomUUID(), seq: Math.max(0, ...rallies.map(r => r.seq)) + 1, t, serve: serving(), won: null, touches: [] });
   // While reviewing a found touch, a touch tagged near it takes its time (the moment the ball was hit, not when the
   // key was pressed), and the next found touch plays.
-  const cueNow = () => cue != null && player && Math.abs(player.now() - cue) <= 1.5 ? cue : null;
+  // The found touch in use: only while paused on it, and only if it hasn't been tagged or marked not a touch yet.
+  // Played on or moved away, a touch tagged by hand keeps its own time.
+  const cueDone = x => skipped.has(x) || rallies.some(r => r.touches.some(t => t.t != null && Math.abs(t.t - x) <= 0.35));
+  const cueNow = () => cue != null && player && player.paused() && Math.abs(player.now() - cue) <= 0.8 && !cueDone(cue) ? cue : null;
   const addTouch = (p, a, grade) => {
     snapshot();
     // The found touch is used up by this tag, so a touch tagged by hand after it keeps its own time.
@@ -678,8 +681,10 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
   const toCheck = () => (found?.touches ?? []).filter(x => !skipped.has(x) && !taggedTimes().some(y => Math.abs(y - x) <= 0.35)).length;
   const goCue = (dir, again = false, after = null) => {
     if (!found?.touches?.length || !player) return;
-    const from = after ?? cueNow() ?? player.now();
-    const i = again && cue != null ? found.touches.indexOf(cue) : nextCue(found.touches, taggedTimes(), skipped, from, dir);
+    const from = after ?? (cue != null && Math.abs(player.now() - cue) <= 1.5 ? cue : player.now());
+    // Back (Shift J) goes to the found touch before, tagged or not, to watch it again; forward goes to the next one to do.
+    const i = again && cue != null ? found.touches.indexOf(cue)
+      : dir < 0 ? found.touches.findLastIndex(x => x < from - 0.05) : nextCue(found.touches, taggedTimes(), skipped, from, dir);
     if (i < 0) return toast(dir > 0 ? 'No more found touches after this point' : 'No found touches before this point');
     cue = found.touches[i]; stopAt = cue + 0.5;
     if (speeding) { speeding = false; }
@@ -687,7 +692,8 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
     paintFound();
   };
   const notTouch = () => {
-    if (cueNow() == null) return toast('Press J to go to a found touch first');
+    if (cue == null || Math.abs((player?.now() ?? -9) - cue) > 1.5) return toast('Press J to go to a found touch first');
+    if (cueDone(cue)) return toast('That one is already tagged');
     skipped.add(cue);
     try { localStorage.setItem(notTouchKey, JSON.stringify([...skipped])); } catch { /* this visit only */ }
     goCue(1);
@@ -717,9 +723,9 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
       h('span', { class: 'small' }, h('b', {}, `${found.rallies.length} rallies found`), at >= 0 ? ` · watching ${at + 1}` : speeding ? ` · between rallies, ${FAST}×` : '', ` · ${rallies.length} tagged`,
         found.touches?.length ? h('span', {}, ' · ', h('b', {}, `${toCheck()} of ${found.touches.length} found touches to check`)) : ''),
       h('span', { class: 'grow' }),
-      found.touches?.length > 0 && !ro && h('button', { class: 'sm', onclick: () => goCue(1), disabled: !player, title: 'Plays the next touch the vision tool found, then pauses on it to tag (J)' }, 'Next touch ▶'),
-      found.touches?.length > 0 && !ro && cueNow() != null && h('button', { class: 'ghost sm', onclick: notTouch, title: 'Not a touch (X)' }, 'Not a touch'),
-      player?.rate && toggle(`${FAST}× between rallies`, fast, v => { fast = v; try { localStorage.setItem(skipKey, v ? 'on' : 'off'); } catch { /* this visit only */ } if (!v && speeding) { speeding = false; player.rate(1); } paintFound(); }),
+      found.touches?.length > 0 && !ro ? h('button', { class: 'sm', onclick: () => goCue(1), disabled: !player, title: 'Plays the next touch the vision tool found, then pauses on it to tag (J)' }, 'Next touch ▶') : '',
+      found.touches?.length > 0 && !ro && cueNow() != null ? h('button', { class: 'ghost sm', onclick: notTouch, title: 'Not a touch (X)' }, 'Not a touch') : '',
+      !player?.rate ? '' : toggle(`${FAST}× between rallies`, fast, v => { fast = v; try { localStorage.setItem(skipKey, v ? 'on' : 'off'); } catch { /* this visit only */ } if (!v && speeding) { speeding = false; player.rate(1); } paintFound(); }),
       h('button', { class: 'ghost sm', onclick: () => go(-1), disabled: !player }, '◀ Previous'),
       h('button', { class: 'ghost sm', onclick: () => go(1), disabled: !player }, 'Next rally ▶'),
       h('button', { class: 'ghost sm', 'aria-label': 'Forget the rally times', title: 'Forget the rally times', onclick: () => {
@@ -763,7 +769,7 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
         video?.kind === 'upload' ? 'Upload again' : 'Upload for analysis'), up,
       h('button', { class: 'ghost sm', onclick: () => file.click() }, video?.kind === 'file' ? `Open ${video.name}` : 'Open video file'), file,
       h('span', { class: 'muted small' }, 'or'), yt, h('button', { class: 'ghost sm', onclick: loadYt }, 'Load'),
-      h('button', { class: 'ghost sm', onclick: () => times.click(), title: 'The game.rallies.json or game.touches.json file the vision tool made' }, found ? 'Other rally times' : 'Load rally times'), times);
+      h('button', { class: 'ghost sm', onclick: () => times.click(), title: 'The game.rallies.json or game.touches.json file the vision tool made' }, found?.touches?.length ? 'Other touches file' : 'Load rally or touch times'), times);
     paintFound();
     if (!player && !videoBox.children.length) videoBox.replaceChildren(video?.kind === 'upload' ? spinner('Loading the uploaded video…') : h('p', { class: 'muted small' },
       video?.kind === 'file' ? `Open ${video.name} again to see the video. It never leaves this device.`
@@ -804,7 +810,8 @@ async function tagView(g, n, pname, tname, back, ro = false, day = { games: [g],
       ? 'The analysis failed, so there\'s no copy to watch. Try again below, or open the file from this device to tag it.'
       : 'The uploaded video plays here once the analysis is done (see the progress below). To tag now, open the file from this device.'));
     sound = w.sound ?? null;
-    if (w.rallies?.length) found = { video: job?.file_name ?? null, rallies: w.rallies.map(r => ({ start: r.start, end: r.end })).sort((a, b) => a.start - b.start) };
+    // A touches file loaded on this device (game.touches.json) is kept: it has the rallies and the found touches.
+    if (w.rallies?.length && !found?.touches?.length) found = { video: job?.file_name ?? null, rallies: w.rallies.map(r => ({ start: r.start, end: r.end })).sort((a, b) => a.start - b.start), touches: [] };
     paintJob(); paintSource(); paintHighlights(); paintFound();
     if (['queued', 'processing'].includes(job?.status)) polling = setTimeout(loadUpload, 8000);
   };
