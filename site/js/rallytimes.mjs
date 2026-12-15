@@ -2,17 +2,32 @@
 // game.rallies.json). The tag screen loads them so taggers can jump from rally to rally and skip the time between.
 // Kept on this device only, like the video.
 
-// The file's text -> { video, rallies: [{ start, end }] } (oldest first), or throws with a message for the tagger.
+// The file's text -> { video, rallies: [{ start, end }], touches: [t] } (oldest first), or throws with a message for the
+// tagger. touches: the moments the vision tool thinks the ball was touched (game.touches.json; none in game.rallies.json).
 export function parseRallyTimes(text) {
   let data;
-  try { data = JSON.parse(text); } catch { throw new Error('That isn\'t a rally times file (game.rallies.json)'); }
-  if (!data || !Array.isArray(data.rallies)) throw new Error('That isn\'t a rally times file (game.rallies.json)');
+  const bad = 'That isn\'t a rally times file (game.rallies.json or game.touches.json)';
+  try { data = JSON.parse(text); } catch { throw new Error(bad); }
+  if (!data || !Array.isArray(data.rallies)) throw new Error(bad);
   const rallies = data.rallies
     .map(r => ({ start: Number(r?.start), end: Number(r?.end) }))
     .filter(r => Number.isFinite(r.start) && Number.isFinite(r.end) && r.end > r.start && r.start >= 0)
     .sort((a, b) => a.start - b.start);
-  if (!rallies.length) throw new Error('No rallies in that file');
-  return { video: typeof data.video === 'string' ? data.video : null, rallies };
+  const touches = (Array.isArray(data.touches) ? data.touches : []).map(x => Number(x?.t))
+    .filter(t => Number.isFinite(t) && t >= 0).sort((a, b) => a - b);
+  if (!rallies.length && !touches.length) throw new Error('No rallies in that file');
+  return { video: typeof data.video === 'string' ? data.video : null, rallies, touches };
+}
+
+// Reviewing found touches (J): the next one to look at from video time t (dir 1), or the one before (-1). A found touch
+// is done once a touch is tagged within NEAR seconds of it, or it was marked not a touch (skipped: a Set of its times).
+// -> index into touches, or -1.
+export const NEAR = 0.35;
+export function nextCue(touches, tagged, skipped, t, dir = 1) {
+  const done = x => skipped.has(x) || tagged.some(y => Math.abs(y - x) <= NEAR);
+  if (dir > 0) return touches.findIndex(x => x > t + 0.05 && !done(x));
+  for (let i = touches.length - 1; i >= 0; i--) if (touches[i] < t - 0.05 && !done(touches[i])) return i;
+  return -1;
 }
 
 // Where to jump from video time t. dir 1: the next rally starting after t. dir -1: the start of the rally t is in,
