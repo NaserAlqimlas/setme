@@ -17,6 +17,14 @@ the date and what was learned next to each. Started 13 December 2026.
       scored on held-out games; ball hidden vs real touch scored apart.
 - [ ] Debugging overlay: detected flights and touch candidates over the video, next to the tags.
 
+## Technique analysis (see technique-spec.md)
+
+- [ ] Frame-accurate ground truth: a "mark exact touch" mode on the tag screen, then about 300 touches on 3 or 4
+      games and 30 spikes (takeoff, contact, landing) marked to the frame.
+- [ ] Decide whether to keep original uploads (needed for pose; today deleted 7 days after analysis).
+- [ ] The evaluation harness, then flight boundaries (A) to 85% within 3 frames, then pose (B), sets (C), spikes (D),
+      overlay (E).
+
 ## Market
 
 - [ ] Look at what Balltime, Hudl and others do and charge today.
