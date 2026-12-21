@@ -30,7 +30,8 @@ building the measured version of that. Every number must come from detected posi
 
 ## Scope
 
-Indoor volleyball only. No beach. No ball landing or in/out calls. No automatic grading. Those are parked.
+Indoor volleyball only. No beach. No ball landing or in/out calls. Those are parked. (Automatic grading was parked
+here too; since 21 Dec 2026 it is part of goal one, automatic tagging: see action-items.md.)
 
 ## Workstreams
 
@@ -261,6 +262,8 @@ fail.
 - From behind the baseline, far-court hitters are small and the net hides their feet; "both feet off the floor" and
   stride need a side or corner view at a decent size. The pilot should tell coaches where to put the camera, and the
   harness should report results per camera angle.
+- (21 Dec 2026) Decided: near side only for now. The team being analysed is always on the camera's side, filmed
+  from behind its own baseline; far side is a later version. Acceptance bars are measured on near-side touches.
 
 ### 3. Only part of it can run in parallel
 
@@ -278,6 +281,9 @@ Games 57 and 73 have been tuned on; 31 and 56 have been run once as held-out and
 games (with the frame-accurate marks above) should be added as held-out as tuning continues.
 
 ### 6. "Who" stays out for now
+
+(Added 21 Dec 2026.) The solo player version needs only "which touches are mine": one person to follow, perhaps
+from a shirt colour or number they give. That may come before naming every player for coached teams.
 
 Pose for "the touching player" means the person nearest the ball at the contact frame: geometry, not identity. The
 `player_id` field stays empty until naming players is taken on (court position plus the rotation SetMe already knows

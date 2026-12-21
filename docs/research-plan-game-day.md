@@ -1,3 +1,9 @@
+# Game-day research plan
+
+**On hold since 21 December 2026, never run.** Written 5 November. Sign up has been hidden since 19 November, so
+questions 1 and 4 need rewriting before this runs, and the work has moved to coaches and video. Kept for when game day
+is worked on again. See decisions.md, 2026-12-21.
+
 ## Research objective
 
 Learn how game day runs today and where SetMe fits in it, to settle four design decisions:

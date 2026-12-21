@@ -33,8 +33,8 @@ Teams are balanced from several raters' private, per-skill ratings, combined wit
 
 ## Capabilities and Constraints
 
-- Pages: Rate, Sign up, Players, Teams, Scores (Games, Insights, Attendance, Season), All ratings / My ratings, Users, Lineup, Me (player profile).
-- Roles: player, rater, organizer, super. Only the super sees individual and combined ratings; the database enforces it. A player's own averages come from the my-rating function, which returns numbers only.
+- Pages: Rate, Players, Teams, Scores (Insights, Attendance, Season, the tag screen), Games (video, stats, reels), All ratings / My ratings, Users, Lineup, Me (player profile), Settings. Sign up is hidden since 19 November 2026 (`#signup` still opens it).
+- Roles: player, rater, organizer, super. Organizers and the super see individual and combined ratings; raters see only their own; the database enforces it. A player's own averages come from the my-rating function, which returns numbers only.
 - Static ES-module site on Netlify with no build step; Supabase (Postgres with row-level security, auth); Netlify Functions for team building, invites and the rating queue.
 - Database changes ship as SQL files the super runs by hand. They must be safe to run again, and the site must keep working before they run.
 - Accounts are linked to players by hand by the super; some members can't do it themselves.
@@ -48,7 +48,8 @@ Name: SetMe. Existing assets: the ball mark in `site/icon.svg` and the inline sy
 ## Evidence on Hand
 
 - Real ratings, game days, games and sign-ups live in the production Supabase project. Read access from this environment is not granted.
-- Research plan for game day: `docs/research-plan-game-day.md`. No findings yet.
+- Research plan for game day: `docs/research-plan-game-day.md`. On hold, never run.
+- Since 13 December 2026 SetMe is being turned into a product for clubs and coaches (landing page at setme.club, app at `/app/`); the current brief is `docs/context-setme.md`.
 - Game-day service blueprint: `docs/blueprint-game-day.html`.
 - No user testimonials, usage statistics or usability results exist; none may be invented.
 

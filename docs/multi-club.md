@@ -66,8 +66,9 @@ The SetMe stats rater account (`setme@setme.invalid`) becomes one per club.
 - After sign-in: straight to your club, or a club picker if you're in several.
 - **Club settings** replace things written into the code for one club today: name, logo and colours, the ball's
   colour for video analysis (`detect.py` is tuned to a yellow-and-blue ball), team-builder weights (`WEIGHTS`),
-  tag window, which features are on (ratings and team building for pickup groups; video stats for coaches), and
-  how long videos are kept.
+  tag window, which features are on (team building for pickup groups; ratings and video stats for both), the
+  rating rules (raters needed, whether players see who rated them, club or team average; see modules and presets),
+  and how long videos are kept.
 
 ## Video and storage
 
@@ -112,8 +113,8 @@ These matter as soon as a paying club does, multi-club or not:
 
 ## What each club gets: modules, presets and homes
 
-Clubs use SetMe for different things: a pickup group runs game days, a coach reviews video, a player wants their own
-touches. A coach never wants the playing list or team building. So SetMe is split into **modules** a club switches
+Clubs use SetMe for different things: a pickup group runs game days, a coach rates their players and reviews video,
+a player wants their own touches. A coach never wants the playing list or team building. So SetMe is split into **modules** a club switches
 on, with **presets by club type**, and each person's screens shaped by their role in that club. One app, no forks.
 
 **Modules** (what exists today, grouped):
@@ -122,27 +123,59 @@ on, with **presets by club type**, and each person's screens shaped by their rol
 |---|---|
 | Roster | players, aliases, plus ones |
 | Game days | sign-ups, playing list, Lineup |
-| Team building | ratings, Rate, Teams, drafts, combos |
+| Ratings | Rate, All ratings / My ratings, a player's own rating, Worth a fresh look |
+| Team building | Teams, drafts, combos (needs Ratings) |
 | Scores | games, rounds, standings, insights, attendance, season recap |
 | Video and stats | uploads, rally finding, tagging, stats, Games page |
 | Reels | highlights, bloopers, player reels |
-| Development | What to work on, private notes, a player's own rating |
+| Development | What to work on, private notes |
 
 **Presets**, picked by one question at setup ("What are you using SetMe for?") and changeable in club settings:
 
 | Type | On | Off |
 |---|---|---|
 | Pickup group | everything | none |
-| Coach / training group | roster, video and stats, reels, development | game days, team building |
-| Club / team (league matches) | roster, scores, video and stats, reels, development | game days, team building (optional) |
-| Solo player | video and stats, reels (just them) | everything else |
+| Coached team (training group or match team) | roster, ratings, scores, video and stats, reels, development | game days, team building |
+| Solo player | video and stats, reels, ratings (just them) | everything else |
+
+A league team is a coached team: it was its own preset until 21 December 2026 and was folded in. Practice vs match
+videos are told apart inside it (Later, for coaches).
+
+**Ratings differ by type** (club settings, set by the preset):
+
+| | Pickup group | Coached team |
+|---|---|---|
+| Who rates | raters picked by the super or owner | the coach and their assistants |
+| Raters needed before a player sees a skill | 2 | 1 |
+| The player sees who rated them | never | yes, each rater by name |
+| The player sees each rater's numbers | never, only the average | yes, per skill, plus the average |
+| Compared with | the club average (teams change every week) | the team average |
+| Raters' private notes | private to their writer | private to their writer |
+
+Ratings exist to balance teams in a pickup group, so raters stay anonymous there. In a coached team they're the
+coaches' assessment of each player, given openly, so the player sees who said what.
+
+**A solo player** uploads their own games, watches them, tracks their touches, and gets a rating and averages for
+themselves. With no one else to rate them, the rating is SetMe's own, worked out from their tagged stats (the SetMe
+stats rater that exists today, in `stats.mjs`), per skill, with how it changes over time. Averages are their own
+(pass average, attack efficiency and the rest), game by game and over weeks, and each game is compared with their
+past games, never with other players. No roster, other players or club.
+
+**Tagging is automatic, then reviewed**: SetMe finds the touches, who made them, the action and the grade; in a
+coached team the coach (or an assistant) reviews and corrects them, and a solo player reviews their own. Today's
+touch finding is far from this (technique-spec.md, open issues), so automatic tagging is the critical path for both
+versions. Two different "who" problems: a coached team needs every touch named to a player; a solo player needs
+only "which touches are mine", which may be easier (one person to follow, a shirt colour or number they give).
+
+**Roles in a coached team**: the coach is the club owner; assistants rate with the coach (whether they also tag and upload is
+the coach's choice) but don't run the club (invites, settings, billing); players see their own ratings, stats and reels.
 
 **A home per type and role**: the pickup organizer opens on "next game day: list, teams, scores"; a coach on "videos
 to review, players to check on, latest session's stats"; a player on "my last game: stats, reel, what to work on";
 a solo player on "upload a game, my touches".
 
-**Words per type**: a game day is a session for a coach and a match for a club; a group is a squad or team; raters
-exist only where team building is on. A label table per club type, not separate code.
+**Words per type**: a game day is a session or a match for a coach; a group is a squad or team; raters are
+coaches and assistants in a coached team. A label table per club type, not separate code.
 
 **People in several clubs**: a personal Me area gathers their own stats and reels from every club they're in;
 each club still sees only its own data.
@@ -155,12 +188,14 @@ one coach or club (U16, U18).
 and the nav shows a page only when both match; server functions check the module as well as the role, so a module
 switched off is closed, not just hidden. Modules map onto pricing plans later.
 
-**First**: build modules and presets with the multi-club work, starting with two types, pickup group and coach,
-the two that can be tested with real people now (this club and the pilot coaches).
+**First**: coached team and solo player, expected to be most users. Pickup group comes along too (today's club
+moves onto the new system with it, and other groups can use it), as a smaller share; it gets new work after the
+other two.
 
 ## Open decisions
 
 - Is the paying unit a club, or a coach with several teams? If coaches with several squads are the first buyers,
   the tenant might be an organisation with teams inside it.
 - Address: path (`/slug`) or subdomain.
-- Which club types ship first (proposed: pickup group and coach), and what a solo player account looks like.
+- Until automatic tagging is good enough, coaches and solo players tag by hand (about 50 minutes per 20-minute
+  video). Is the product worth paying for before then, and which version waits for it?

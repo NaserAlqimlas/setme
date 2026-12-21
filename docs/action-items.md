@@ -3,9 +3,37 @@
 What's still to do for turning SetMe into something clubs and coaches pay for. Tick items off as they're done; add
 the date and what was learned next to each. Started 13 December 2026.
 
+## Goal one: automatic tagging (decided 21 Dec)
+
+The main thing to build, from A to Z: every touch found, its action, its grade and who made it. At 75% the product
+works: coaches and solo players review instead of tagging. Everything
+else waits behind it. The bar is measured on held-out games against frame-accurate marks, never against today's
+late-pressed tags (see technique-spec.md, open issue 1).
+
+- [ ] Define the 75% exactly: of what (touches found, with the right action, with the right player), how close in
+      time, and how many false touches are allowed. Proposed below; needs a yes.
+- [ ] Frame-accurate marks: the "mark exact touch" mode, then about 300 touches on 3 or 4 games.
+- [ ] The evaluation harness: one command, one held-out game, the 75% number and its parts.
+- [ ] Touches found: bends, net crossings, dead stops; rally finding counted by touches.
+- [ ] Action for each touch: `suggestAction` as the baseline, then from the ball's path and the touch order.
+- [ ] Who: "which touches are mine" for solo players first, then every player for coached teams (being
+      brainstormed: shirt numbers, rotation, appearance, a coach's tap).
+- [ ] One team only for coaches and solo players: their own players named, the other side's touches found but
+      not named. Near side only (decided 21 Dec): the team is always on the camera's side, filmed from behind their
+      own baseline, raised, whole court in frame, the tripod moved at each change of ends in matches. A set with
+      the team on the far side is marked not analysed. Far side is a later version. A setup guide for the pilot.
+- [ ] Evaluation set and the 75% measured on near-side touches only; the frame-accurate marks go on near-side
+      touches first.
+- [ ] Grades: automatic, from the ball's path after the touch (where a pass lands for the setter, whether an
+      attack scores, is dug or goes out).
+
+Proposed meaning of 75%: on held-out games, 75% of real touches come out fully right (found within 5 frames, about
+0.17 s, with the right action, grade and player), and at least 75% of the touches SetMe adds are real. Each part is
+also reported on its own, to see which one holds the number down.
+
 ## Video stats: find out what's true before building
 
-- [ ] Run the tagging-pace query (in this conversation, 13 Dec) on the tagged games: seconds per rally vs per touch.
+- [ ] Run `docs/tagging-pace.sql` on the tagged games: seconds per rally vs per touch, tagging minutes per video minute.
       A 20-minute video takes about 50 minutes to tag today. Decides whether "time saved" is the pitch.
 - [ ] Time one tagging session split into watching, deciding who touched it, and grading.
 - [ ] Score `suggestAction` (stats.mjs) against the tagged actions: the free baseline for automatic actions.
@@ -29,6 +57,8 @@ the date and what was learned next to each. Started 13 December 2026.
 
 - [ ] Look at what Balltime, Hudl and others do and charge today.
 - [ ] Talk to two or three coaches: what they'd pay for, one player's touches or the whole team, which actions.
+- [ ] Talk to two or three solo players the same way: what they'd pay for, and whether reviewing their own
+      touches is acceptable.
 - [ ] Decide the action list with a coach (dig vs receive on a free ball, block touch vs attack error).
 - [ ] Decide what's graded: every touch, some actions, or none (grading is most of the watching).
 
@@ -51,10 +81,16 @@ the date and what was learned next to each. Started 13 December 2026.
 - [ ] Split the app into modules: roster, game days, team building, scores, video and stats, reels, development.
 - [ ] `clubs.type` and `clubs.modules`; each page in `PAGES` names its module; functions check the module too.
 - [ ] Setup question "What are you using SetMe for?" picks a preset; club settings to change it.
-- [ ] Presets first for pickup group (everything) and coach (roster, video and stats, reels, development).
+- [ ] Presets first for coached team (roster, ratings, scores, video and stats, reels, development) and solo player
+      (own games, own touches, SetMe's rating, own averages against past games). Pickup group too (everything, as
+      today), for today's club and other groups, a smaller share.
+- [ ] Ratings as their own module, apart from team building, with per-club rating rules: raters needed before a
+      player sees a skill (2 pickup, 1 coached), players see who rated them and each rater's numbers (coached only),
+      compared with the club or the team average.
+- [ ] An assistant coach role: rates with the coach, doesn't run the club.
 - [ ] A home screen per type and role: organizer, coach, player.
 - [ ] Words per club type (game day, session or match; group, squad or team).
-- [ ] Later: club/team and solo player presets; a personal Me area across clubs.
+- [ ] Later: a personal Me area across clubs.
 - [ ] Later, for coaches: practice vs match videos, shared notes and goals, progress over weeks, send a player
       their reel, several teams under one coach.
 
@@ -92,14 +128,20 @@ the date and what was learned next to each. Started 13 December 2026.
 
 ## Brand
 
-- [ ] New logo for the new design language (1980s Olympic poster, indoor volleyball): replace the ball mark in
-      `site/icon.svg`, the app's inline symbol (`site/app/index.html`), the landing page and the share images.
+- [ ] New logo for the new design language (Moscow 1980 and Seoul 1988 posters on Gruvbox, indoor volleyball, no
+      rings or ring-like circles): replace the ball mark in `site/icon.svg`, the app's inline symbol
+      (`site/app/index.html`), the landing page and the share images.
 - [ ] Tag screen action buttons in the action colours (serve blue, receive aqua, set yellow, hit orange, block
       purple, dig green, error red).
 - [ ] Decide whether the app defaults to dark (the video-review look) or keeps following the device.
 
+## Docs
+
+- [x] Docs tidy-up (21 Dec): context-setme.md rewritten for the commercial direction, December decisions logged,
+      tagging-pace query saved, game-day research put on hold, blueprint marked out of date in parts.
+- [ ] Keep decisions.md current: log each decision when it ships, not in batches.
+
 ## Parked
 
 - In/out calls and landing spots (79% near half, 55% far half).
-- Automatic grading.
 - Ball-flight arcs as a feature (build only the debugging overlay for now).
