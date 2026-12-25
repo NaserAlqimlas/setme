@@ -7,7 +7,8 @@
 import { servingOrder } from './teams.mjs';
 
 const W = 1080, PAD = 60, COURT_W = W - 2 * PAD, COURT_H = 520, INSET = 40;
-const NAVY = '#101736', FREE = '#1d2a5a', FLOOR = '#5a3428', LINE = '#f2e5bc', YELLOW = '#fabd2f';
+// The floor keeps its pre-rebrand orange; everything else is in the brand.
+const NAVY = '#101736', FREE = '#1d2a5a', FLOOR = '#eab676', LINE = '#f2e5bc', YELLOW = '#fabd2f';
 const HEAD = '"Barlow Condensed", "Arial Narrow", sans-serif', BODY = 'Inter, system-ui, sans-serif';
 
 function roundRect(ctx, x, y, w, h, r) {
